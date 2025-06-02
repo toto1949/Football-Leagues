@@ -42,7 +42,7 @@ These instructions will help you set up and run the project on your local machin
 1. Clone the repository to your local machine.
 
    ```bash
-   git clone https://github.com/Amin-0-1/football-leagues.git
+   git clone https://github.com/toto1949/Football-Leagues.git
    ```
 
 2. build and run
