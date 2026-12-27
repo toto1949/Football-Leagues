@@ -1,0 +1,554 @@
+// !$*UTF8*$!
+{
+	"archiveVersion" = "1";
+	"classes" = {
+	};
+	"objectVersion" = "56";
+	"objects" = {
+		"EFBAB933B3CFE7FD07E2D690" = {
+			"isa" = "PBXFileReference";
+			"path" = "API.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"B1ADC112527D956A4EDCDDA0" = {
+			"isa" = "PBXFileReference";
+			"path" = "Demo.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"C3ACEAA8A8719D626BA56782" = {
+			"isa" = "PBXFileReference";
+			"path" = "MatchdayApp.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"FE85352FDC90D72264AD8C85" = {
+			"isa" = "PBXFileReference";
+			"path" = "Models.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"219F7BC925443D49320D5ECF" = {
+			"isa" = "PBXFileReference";
+			"path" = "Notifications.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"8BA2A034DDC9A46CE6A8E8EB" = {
+			"isa" = "PBXFileReference";
+			"path" = "Store.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"05FAC94380A70241F23780E7" = {
+			"isa" = "PBXFileReference";
+			"path" = "Assets.xcassets";
+			"lastKnownFileType" = "folder.assetcatalog";
+			"sourceTree" = "<group>";
+		};
+		"96ED5C5789B174A01557791C" = {
+			"isa" = "PBXFileReference";
+			"path" = "PrivacyInfo.xcprivacy";
+			"lastKnownFileType" = "text.xml";
+			"sourceTree" = "<group>";
+		};
+		"59BD0A3FF43B32849B319E64" = {
+			"isa" = "PBXFileReference";
+			"path" = "Info.plist";
+			"lastKnownFileType" = "text.plist.xml";
+			"sourceTree" = "<group>";
+		};
+		"79A64683552F47F211D562F1" = {
+			"isa" = "PBXFileReference";
+			"path" = "FootballLeagues.entitlements";
+			"lastKnownFileType" = "text.plist.entitlements";
+			"sourceTree" = "<group>";
+		};
+		"80463200F25A3F899BE5C95C" = {
+			"isa" = "PBXFileReference";
+			"path" = "FootballTests.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"6C5DB7C2119F1D0C9342C0D8" = {
+			"isa" = "PBXFileReference";
+			"path" = "MatchdayUITests.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"26F4E649C8C362DCD89CDAAF" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.application";
+			"includeInIndex" = "0";
+			"path" = "FootballLeagues.app";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"D716C48785D78617C210A33F" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"includeInIndex" = "0";
+			"path" = "FootballLeaguesTests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"9EA047106AA4E49AB282B29E" = {
+			"isa" = "PBXFileReference";
+			"explicitFileType" = "wrapper.cfbundle";
+			"includeInIndex" = "0";
+			"path" = "FootballLeaguesUITests.xctest";
+			"sourceTree" = "BUILT_PRODUCTS_DIR";
+		};
+		"69F8D45498D7E20DA99BB780" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"EFBAB933B3CFE7FD07E2D690",
+				"B1ADC112527D956A4EDCDDA0",
+				"C3ACEAA8A8719D626BA56782",
+				"FE85352FDC90D72264AD8C85",
+				"219F7BC925443D49320D5ECF",
+				"8BA2A034DDC9A46CE6A8E8EB",
+				"05FAC94380A70241F23780E7",
+				"96ED5C5789B174A01557791C",
+				"59BD0A3FF43B32849B319E64",
+				"79A64683552F47F211D562F1",
+			);
+			"path" = "App";
+			"sourceTree" = "<group>";
+		};
+		"68DE481A39400A49757EB7B7" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"80463200F25A3F899BE5C95C",
+			);
+			"path" = "Tests";
+			"sourceTree" = "<group>";
+		};
+		"119C44536C59FD2DC605EB12" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"6C5DB7C2119F1D0C9342C0D8",
+			);
+			"path" = "UITests";
+			"sourceTree" = "<group>";
+		};
+		"FBDC4F23F93125BBEEAE800C" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"26F4E649C8C362DCD89CDAAF",
+				"D716C48785D78617C210A33F",
+				"9EA047106AA4E49AB282B29E",
+			);
+			"name" = "Products";
+			"sourceTree" = "<group>";
+		};
+		"DC76E9F0C0006E8F919E0C51" = {
+			"isa" = "PBXGroup";
+			"children" = (
+				"69F8D45498D7E20DA99BB780",
+				"68DE481A39400A49757EB7B7",
+				"119C44536C59FD2DC605EB12",
+				"FBDC4F23F93125BBEEAE800C",
+			);
+			"sourceTree" = "<group>";
+		};
+		"5CB8839A5E45D233CCBED13A" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
+				"ENABLE_TESTABILITY" = "YES";
+			};
+			"name" = "Debug";
+		};
+		"F5636B4F6BE5B6301A83F34B" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"SDKROOT" = "iphoneos";
+				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
+				"SWIFT_VERSION" = "5.0";
+				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
+				"CLANG_ENABLE_MODULES" = "YES";
+				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator";
+				"TARGETED_DEVICE_FAMILY" = "1,2";
+				"SWIFT_COMPILATION_MODE" = "wholemodule";
+				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
+			};
+			"name" = "Release";
+		};
+		"B0F344BED81250469ECBD560" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"5CB8839A5E45D233CCBED13A",
+				"F5636B4F6BE5B6301A83F34B",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"B726B40BFCF3B23006CF18A3" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "FootballLeagues";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-Leagues";
+				"INFOPLIST_FILE" = "App/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"MARKETING_VERSION" = "1.0";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"APS_ENVIRONMENT" = "development";
+			};
+			"name" = "Debug";
+		};
+		"0AB209E0EEB870100FC36DB1" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_NAME" = "FootballLeagues";
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-Leagues";
+				"INFOPLIST_FILE" = "App/Info.plist";
+				"GENERATE_INFOPLIST_FILE" = "NO";
+				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
+				"MARKETING_VERSION" = "1.0";
+				"CURRENT_PROJECT_VERSION" = "1";
+				"CODE_SIGN_STYLE" = "Automatic";
+				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				"APS_ENVIRONMENT" = "production";
+			};
+			"name" = "Release";
+		};
+		"9BD423FD0C4C27B7307D5611" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"B726B40BFCF3B23006CF18A3",
+				"0AB209E0EEB870100FC36DB1",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"3E20645F6E5B244847C3A6BB" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-LeaguesTests";
+				"PRODUCT_NAME" = "FootballLeaguesTests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/FootballLeagues.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FootballLeagues";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+			"name" = "Debug";
+		};
+		"23EB6B2347CDEB97BBAE316B" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-LeaguesTests";
+				"PRODUCT_NAME" = "FootballLeaguesTests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"BUNDLE_LOADER" = "$(TEST_HOST)";
+				"TEST_HOST" = "$(BUILT_PRODUCTS_DIR)/FootballLeagues.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/FootballLeagues";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+			"name" = "Release";
+		};
+		"D44CAB190B85771153E7BA87" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"3E20645F6E5B244847C3A6BB",
+				"23EB6B2347CDEB97BBAE316B",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"66CBBABEA01F2EAD8EF16DBC" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-LeaguesUITests";
+				"PRODUCT_NAME" = "FootballLeaguesUITests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "FootballLeagues";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+			"name" = "Debug";
+		};
+		"148CD0CEBC5A5789EA022DC1" = {
+			"isa" = "XCBuildConfiguration";
+			"buildSettings" = {
+				"PRODUCT_BUNDLE_IDENTIFIER" = "com.Taoufiq.Football-LeaguesUITests";
+				"PRODUCT_NAME" = "FootballLeaguesUITests";
+				"GENERATE_INFOPLIST_FILE" = "YES";
+				"TEST_TARGET_NAME" = "FootballLeagues";
+				"LD_RUNPATH_SEARCH_PATHS" = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+			};
+			"name" = "Release";
+		};
+		"43F4159D852CE02CEE24FC44" = {
+			"isa" = "XCConfigurationList";
+			"buildConfigurations" = (
+				"66CBBABEA01F2EAD8EF16DBC",
+				"148CD0CEBC5A5789EA022DC1",
+			);
+			"defaultConfigurationIsVisible" = "0";
+			"defaultConfigurationName" = "Release";
+		};
+		"ECD58201542A83F09A14A2A0" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "EFBAB933B3CFE7FD07E2D690";
+		};
+		"C3E0A804D9FF7D254538DC73" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "B1ADC112527D956A4EDCDDA0";
+		};
+		"19A12F2094C156FB03F66C6A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "C3ACEAA8A8719D626BA56782";
+		};
+		"DDEB070A20B85DBC563108C3" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "FE85352FDC90D72264AD8C85";
+		};
+		"247C6D768D5E0473FDD3C243" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "219F7BC925443D49320D5ECF";
+		};
+		"411EABF164223F81A509BE45" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8BA2A034DDC9A46CE6A8E8EB";
+		};
+		"971ED9D05B25DB6C4D7680D4" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"ECD58201542A83F09A14A2A0",
+				"C3E0A804D9FF7D254538DC73",
+				"19A12F2094C156FB03F66C6A",
+				"DDEB070A20B85DBC563108C3",
+				"247C6D768D5E0473FDD3C243",
+				"411EABF164223F81A509BE45",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"78AE8C6BEB2A40A6D824CCEE" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"277DF3DB405535BD766DD5D6" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "05FAC94380A70241F23780E7";
+		};
+		"3DDC5541E5224392F7D2FF94" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "96ED5C5789B174A01557791C";
+		};
+		"364863F9F2E558B0F50473FC" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"277DF3DB405535BD766DD5D6",
+				"3DDC5541E5224392F7D2FF94",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"C13732C8E715C9BEE4FA51C9" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "FootballLeagues";
+			"productName" = "FootballLeagues";
+			"productReference" = "26F4E649C8C362DCD89CDAAF";
+			"productType" = "com.apple.product-type.application";
+			"buildConfigurationList" = "9BD423FD0C4C27B7307D5611";
+			"buildRules" = (
+			);
+			"buildPhases" = (
+				"971ED9D05B25DB6C4D7680D4",
+				"78AE8C6BEB2A40A6D824CCEE",
+				"364863F9F2E558B0F50473FC",
+			);
+			"dependencies" = (
+			);
+		};
+		"ED3238B0BCE1E4955555DD1E" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "80463200F25A3F899BE5C95C";
+		};
+		"6E431EB0650617AA1756B320" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"ED3238B0BCE1E4955555DD1E",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"1ABF84E55BD30AC2CEF8FC42" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"7DED7670B79BEA8B7480B1FC" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"E9CA66683FF22D7B8CC65928" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "98F54143AB4E86B28C3AFEE0";
+			"proxyType" = "1";
+			"remoteGlobalIDString" = "C13732C8E715C9BEE4FA51C9";
+			"remoteInfo" = "FootballLeagues";
+		};
+		"39F935019903D847D42D49D3" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "C13732C8E715C9BEE4FA51C9";
+			"targetProxy" = "E9CA66683FF22D7B8CC65928";
+		};
+		"64BCB755386F844C96A2A5B0" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "FootballLeaguesTests";
+			"productName" = "FootballLeaguesTests";
+			"productReference" = "D716C48785D78617C210A33F";
+			"productType" = "com.apple.product-type.bundle.unit-test";
+			"buildConfigurationList" = "D44CAB190B85771153E7BA87";
+			"buildRules" = (
+			);
+			"buildPhases" = (
+				"6E431EB0650617AA1756B320",
+				"1ABF84E55BD30AC2CEF8FC42",
+				"7DED7670B79BEA8B7480B1FC",
+			);
+			"dependencies" = (
+				"39F935019903D847D42D49D3",
+			);
+		};
+		"453527DDE7503264E88A71F2" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "6C5DB7C2119F1D0C9342C0D8";
+		};
+		"3F0002D04A541FE103F80CF6" = {
+			"isa" = "PBXSourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+				"453527DDE7503264E88A71F2",
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"8390B7595BCD2F6FEF17F197" = {
+			"isa" = "PBXFrameworksBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"43A098B05C43B6CE676DA934" = {
+			"isa" = "PBXResourcesBuildPhase";
+			"buildActionMask" = "2147483647";
+			"files" = (
+			);
+			"runOnlyForDeploymentPostprocessing" = "0";
+		};
+		"7C3F7C2476CF2BD9AE55EACD" = {
+			"isa" = "PBXContainerItemProxy";
+			"containerPortal" = "98F54143AB4E86B28C3AFEE0";
+			"proxyType" = "1";
+			"remoteGlobalIDString" = "C13732C8E715C9BEE4FA51C9";
+			"remoteInfo" = "FootballLeagues";
+		};
+		"E4F9B188C23E0E7478CAF56D" = {
+			"isa" = "PBXTargetDependency";
+			"target" = "C13732C8E715C9BEE4FA51C9";
+			"targetProxy" = "7C3F7C2476CF2BD9AE55EACD";
+		};
+		"5A84779F73F7B6419BDB1882" = {
+			"isa" = "PBXNativeTarget";
+			"name" = "FootballLeaguesUITests";
+			"productName" = "FootballLeaguesUITests";
+			"productReference" = "9EA047106AA4E49AB282B29E";
+			"productType" = "com.apple.product-type.bundle.ui-testing";
+			"buildConfigurationList" = "43F4159D852CE02CEE24FC44";
+			"buildRules" = (
+			);
+			"buildPhases" = (
+				"3F0002D04A541FE103F80CF6",
+				"8390B7595BCD2F6FEF17F197",
+				"43A098B05C43B6CE676DA934",
+			);
+			"dependencies" = (
+				"E4F9B188C23E0E7478CAF56D",
+			);
+		};
+		"98F54143AB4E86B28C3AFEE0" = {
+			"isa" = "PBXProject";
+			"attributes" = {
+				"LastUpgradeCheck" = "2600";
+				"BuildIndependentTargetsInParallel" = "YES";
+				"TargetAttributes" = {
+					"C13732C8E715C9BEE4FA51C9" = {
+						"CreatedOnToolsVersion" = "26.0";
+					};
+					"64BCB755386F844C96A2A5B0" = {
+						"CreatedOnToolsVersion" = "26.0";
+						"TestTargetID" = "C13732C8E715C9BEE4FA51C9";
+					};
+					"5A84779F73F7B6419BDB1882" = {
+						"CreatedOnToolsVersion" = "26.0";
+						"TestTargetID" = "C13732C8E715C9BEE4FA51C9";
+					};
+				};
+			};
+			"buildConfigurationList" = "B0F344BED81250469ECBD560";
+			"compatibilityVersion" = "Xcode 14.0";
+			"developmentRegion" = "en";
+			"knownRegions" = (
+				"en",
+				"Base",
+			);
+			"hasScannedForEncodings" = "0";
+			"mainGroup" = "DC76E9F0C0006E8F919E0C51";
+			"productRefGroup" = "FBDC4F23F93125BBEEAE800C";
+			"projectDirPath" = "";
+			"projectRoot" = "";
+			"targets" = (
+				"C13732C8E715C9BEE4FA51C9",
+				"64BCB755386F844C96A2A5B0",
+				"5A84779F73F7B6419BDB1882",
+			);
+		};
+	};
+	"rootObject" = "98F54143AB4E86B28C3AFEE0";
+}
