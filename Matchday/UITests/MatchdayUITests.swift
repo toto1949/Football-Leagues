@@ -51,4 +51,27 @@ final class MatchdayUITests: XCTestCase {
         clubs.lifetime = .keepAlways
         add(clubs)
     }
+    func testSportPickerPinsAndSavedMatches() {
+        let app=XCUIApplication()
+        app.launchArguments=["--demo-fixtures"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["DEMO • fictional clubs, not real results"].waitForExistence(timeout:20))
+        app.buttons["Choose sport"].tap()
+        XCTAssertTrue(app.staticTexts["Basketball"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Planned"].firstMatch.exists)
+        app.buttons["Done"].tap()
+        let pin=app.buttons["pin-DEMO"]
+        XCTAssertTrue(pin.waitForExistence(timeout:10))
+        if pin.label.hasPrefix("Pin "){pin.tap()}
+        XCTAssertTrue(pin.label.hasPrefix("Unpin "))
+        let save=app.buttons["save-3"]
+        XCTAssertTrue(save.waitForExistence(timeout:10))
+        if save.label.hasPrefix("Save "){save.tap()}
+        XCTAssertTrue(save.label.hasPrefix("Unsave "))
+        app.tabBars.buttons["Following"].tap()
+        XCTAssertTrue(app.staticTexts["Pinned leagues"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Saved matches"].waitForExistence(timeout:10))
+        let shot=XCTAttachment(screenshot:app.screenshot())
+        shot.name="Pinned leagues and saved matches";shot.lifetime = .keepAlways;add(shot)
+    }
 }

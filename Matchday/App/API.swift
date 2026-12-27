@@ -12,7 +12,15 @@ enum GatewayError: LocalizedError {
         }
     }
 }
-struct FootballAPI {
+/// Adapter boundary: each future sport gets its own licensed schedule adapter and sport-specific detail model.
+protocol FootballScheduleProviding {
+    var sport: SportKind { get }
+    func matches(on date: Date) async throws -> MatchEnvelope
+    func standings(_ code: String) async throws -> StandingsEnvelope
+}
+struct FootballAPI: FootballScheduleProviding {
+    var sport: SportKind { .football }
+
     let baseURL: URL?
     init(baseURL: URL? = nil) {
         if let baseURL { self.baseURL=baseURL; return }

@@ -78,5 +78,9 @@ struct Ack:Codable {let ok:Bool}
         let request=UNNotificationRequest(identifier:"kickoff-\(match.id)",content:content,trigger:UNTimeIntervalNotificationTrigger(timeInterval:delay,repeats:false))
         do{try await UNUserNotificationCenter.current().add(request);return "Reminder set"}catch{return "Could not set reminder"}
     }
+    func hasKickoffReminder(_ match:FootballMatch) async -> Bool {
+        let id="kickoff-\(match.id)"
+        return await UNUserNotificationCenter.current().pendingNotificationRequests().contains { $0.identifier == id }
+    }
     func cancelKickoff(_ match:FootballMatch){UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers:["kickoff-\(match.id)"])}
 }

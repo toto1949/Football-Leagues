@@ -203,7 +203,7 @@
 				"CURRENT_PROJECT_VERSION" = "1";
 				"CODE_SIGN_STYLE" = "Automatic";
 				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
-				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/main/docs/PRIVACY.md";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -224,7 +224,7 @@
 				"CURRENT_PROJECT_VERSION" = "1";
 				"CODE_SIGN_STYLE" = "Automatic";
 				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
-				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/main/docs/PRIVACY.md";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",

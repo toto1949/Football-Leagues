@@ -1,15 +1,74 @@
 import Foundation
 
+/// Only football has an authorized provider now. Other sports are reserved for future adapters.
+enum SportKind: String, CaseIterable, Identifiable {
+    case football, basketball, tennis, baseball, iceHockey, americanFootball
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .football: "Football"
+        case .basketball: "Basketball"
+        case .tennis: "Tennis"
+        case .baseball: "Baseball"
+        case .iceHockey: "Ice hockey"
+        case .americanFootball: "American football"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .football: "soccerball"
+        case .basketball: "basketball"
+        case .tennis: "tennisball"
+        case .baseball: "baseball"
+        case .iceHockey: "hockey.puck"
+        case .americanFootball: "football"
+        }
+    }
+    var available: Bool { self == .football }
+}
+
 struct FootballTeam: Codable, Hashable, Identifiable {
     let id: Int
     let name: String
     let code: String
     var initials: String { code.isEmpty ? String(name.prefix(3)).uppercased() : code }
 }
-struct FootballCompetition: Codable, Hashable {
+struct FootballCompetition: Codable, Hashable, Identifiable {
     let code: String
     let name: String
+    var id: String { code }
+    var region: String {
+        switch code {
+        case "PL", "ELC": "England"
+        case "PD": "Spain"
+        case "SA": "Italy"
+        case "BL1": "Germany"
+        case "FL1": "France"
+        case "DED": "Netherlands"
+        case "PPL": "Portugal"
+        case "BSA": "Brazil"
+        case "CL", "EC": "Europe"
+        case "WC": "International"
+        case "CLI": "South America"
+        default: "Football"
+        }
+    }
+    var hasLeagueTable: Bool { LeagueOption.supported.contains { $0.id == code } }
+    static var catalog: [Self] {
+        LeagueOption.supported.map { .init(code: $0.id, name: $0.title) } + [
+            .init(code: "CL", name: "Champions League"),
+            .init(code: "CLI", name: "Copa Libertadores"),
+            .init(code: "WC", name: "World Cup"),
+            .init(code: "EC", name: "European Championship")
+        ]
+    }
 }
+struct MatchCompetitionGroup: Identifiable {
+    let competition: FootballCompetition
+    let matches: [FootballMatch]
+    var id: String { competition.code }
+}
+
 struct FootballMatch: Codable, Hashable, Identifiable {
     let id: Int
     let utcDate: Date

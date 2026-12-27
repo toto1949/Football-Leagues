@@ -16,6 +16,28 @@ final class FootballTests:XCTestCase {
         XCTAssertEqual(FootballAPI().baseURL?.scheme,"https")
         XCTAssertEqual(FootballAPI().baseURL?.host,"football-leagues-gateway-toto1949.onrender.com")
     }
+    func testOnlyLicensedSportIsEnabled() {
+        XCTAssertEqual(SportKind.allCases.filter(\.available), [.football])
+        XCTAssertEqual(FootballCompetition.catalog.count, 13)
+        XCTAssertTrue(FootballCompetition.catalog.contains { $0.code == "CLI" })
+    }
+    @MainActor func testPinsAndSavedMatchesPersist() throws {
+        let suite="MatchdayTests.\(UUID().uuidString)"
+        let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer { defaults.removePersistentDomain(forName:suite) }
+        let store=MatchdayStore(defaults:defaults)
+        let competition=FootballCompetition(code:"PL",name:"Premier League")
+        let match=FootballMatch(id:123,utcDate:Date(),status:"FINISHED",competition:competition,home:.init(id:1,name:"Home",code:"H"),away:.init(id:2,name:"Away",code:"A"),homeScore:1,awayScore:0)
+        store.togglePin(competition)
+        store.toggleSaved(match)
+        let restored=MatchdayStore(defaults:defaults)
+        XCTAssertTrue(restored.isPinned(competition))
+        XCTAssertTrue(restored.isSaved(match))
+        restored.togglePin(competition)
+        restored.toggleSaved(match)
+        XCTAssertFalse(restored.isPinned(competition))
+        XCTAssertFalse(restored.isSaved(match))
+    }
     func testUnknownStatusIsNotTreatedAsLive(){
         XCTAssertFalse(MatchFilter.live.includes(.init(id:1,utcDate:Date(),status:"POSTPONED",competition:.init(code:"PL",name:"League"),home:.init(id:1,name:"A",code:"A"),away:.init(id:2,name:"B",code:"B"),homeScore:nil,awayScore:nil)))
     }

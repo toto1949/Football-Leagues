@@ -4,7 +4,7 @@ Football Leagues displays football fixtures, delayed scores and tables. Football
 
 ## Data on your device
 
-Your selected favorite clubs, preferences and cached fixtures remain on your device. Kickoff reminders are scheduled locally if you grant iOS notification permission. You can remove favorites, cancel reminders, revoke notification permission in Settings, or remove the app to clear its local app data.
+Your selected favorite clubs, pinned competitions, saved match snapshots, appearance preferences and cached fixtures remain on your device. Kickoff reminders are scheduled locally if you grant iOS notification permission. You can remove favorites, cancel reminders, revoke notification permission in Settings, or remove the app to clear its local app data.
 
 ## Network requests
 
