@@ -210,4 +210,34 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(achievement.waitForExistence(timeout:30),"Source-backed FA Cup achievement should appear")
         let honoursShot=XCTAttachment(screenshot:app.screenshot());honoursShot.name="Source-linked Coventry honours";honoursShot.lifetime = .keepAlways;add(honoursShot)
     }
+    func testVerifiedPlayerPortraitAndCompetitionPhoto() throws {
+        let app=XCUIApplication();app.launchArguments=[];app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        let match=app.descendants(matching:.any)["match-560706"].firstMatch
+        guard match.waitForExistence(timeout:10) else{throw XCTSkip("Verified Dec 27 fixture is not on the scoreboard")}
+        match.tap()
+        XCTAssertTrue(app.buttons["match-competition-profile"].waitForExistence(timeout:10))
+        app.buttons["match-competition-profile"].tap()
+        XCTAssertTrue(app.navigationBars["Competition profile"].waitForExistence(timeout:10))
+        let credit=app.descendants(matching:.any)["profile-photo-credit"].firstMatch
+        XCTAssertTrue(credit.waitForExistence(timeout:85))
+        XCTAssertTrue(app.descendants(matching:.any)["profile-editorial-photo"].firstMatch.waitForExistence(timeout:30))
+        let competition=XCTAttachment(screenshot:app.screenshot());competition.name="Licensed Premier League editorial photo";competition.lifetime = .keepAlways;add(competition)
+        app.navigationBars["Competition profile"].buttons.firstMatch.tap()
+        app.buttons["Players"].tap()
+        let away=app.segmentedControls.buttons["Chelsea"].firstMatch
+        XCTAssertTrue(away.waitForExistence(timeout:30));away.tap()
+        let palmer=app.buttons["player-profile-p_2t8CbN"]
+        guard palmer.waitForExistence(timeout:15) else{throw XCTSkip("Cole Palmer not in the current verified lineup")}
+        for _ in 0..<4 where !palmer.isHittable{app.swipeUp()}
+        palmer.tap()
+        XCTAssertTrue(app.navigationBars["Player profile"].waitForExistence(timeout:10))
+        XCTAssertTrue(credit.waitForExistence(timeout:85))
+        XCTAssertTrue(app.descendants(matching:.any)["profile-editorial-photo"].firstMatch.waitForExistence(timeout:30))
+        let portrait=XCTAttachment(screenshot:app.screenshot());portrait.name="Licensed Cole Palmer portrait";portrait.lifetime = .keepAlways;add(portrait)
+        let award=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] %@", "FIFA Club World Cup Golden Ball")).firstMatch
+        for _ in 0..<8 where !award.isHittable{app.swipeUp()}
+        XCTAssertTrue(award.waitForExistence(timeout:30))
+        let awards=XCTAttachment(screenshot:app.screenshot());awards.name="Official Cole Palmer awards";awards.lifetime = .keepAlways;add(awards)
+    }
 }
