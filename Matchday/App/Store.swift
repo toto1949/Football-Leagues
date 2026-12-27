@@ -85,6 +85,7 @@ import Combine
     }
     func load() async {
         let key=MatchDate.key(date),id=UUID();requestID=id;loading=true;error=nil
+        defer{if requestID==id{loading=false}}
         #if DEBUG
         if DemoFixtures.enabled { apply(DemoFixtures.matches(date),local:false);loading=false;return }
         #endif
@@ -107,6 +108,7 @@ import Combine
     }
     func loadStandings(_ code:String) async {
         let id=UUID();standingsID=id;standingsLoading=true;standings=[];standingsError=nil
+        defer{if standingsID==id{standingsLoading=false}}
         do{let value=try await api.standings(code);guard !Task.isCancelled,standingsID==id else{return};standings=value.standings;if value.stale{standingsError="Showing cached standings."}}
         catch{guard !Task.isCancelled,standingsID==id else{return};standingsError=error.localizedDescription}
         if standingsID==id{standingsLoading=false}
@@ -118,6 +120,12 @@ import Combine
     @Published private(set) var selected:SportKind = .football
     @Published private(set) var games:[SportGame]=[]
     @Published private(set) var saved:[String:SportGame]=[:]
+    @Published private(set) var followedTeams:[String:SportParticipant]=[:]
+    @Published private(set) var pinnedSports:Set<SportKind>=[]
+    @Published private(set) var directories:[SportKind:SportTeamDirectory]=[:]
+    @Published private(set) var directoryErrors:[SportKind:String]=[:]
+    @Published private(set) var directoryLoading:Set<SportKind>=[]
+
     @Published private(set) var updatedAt:Date?
     @Published private(set) var stale=false
     @Published private(set) var loading=false
@@ -128,13 +136,16 @@ import Combine
     private let defaults:UserDefaults
     private var generation=UUID()
     private var currentKey=""
-    init(){
+    init(defaults providedDefaults:UserDefaults?=nil,enabledSports:Set<SportKind>=[.football]){
+        enabled=enabledSports.union([.football])
         #if DEBUG
-        defaults=DemoFixtures.enabled ? (UserDefaults(suiteName:"Matchday.DebugDemo") ?? .standard):.standard
+        defaults=providedDefaults ?? (DemoFixtures.enabled ? (UserDefaults(suiteName:"Matchday.DebugDemo") ?? .standard):.standard)
         #else
-        defaults = .standard
+        defaults = providedDefaults ?? .standard
         #endif
         if let d=defaults.data(forKey:"otherSportSavedGames"),let v=try? JSONDecoder().decode([String:SportGame].self,from:d){saved=v}
+        if let d=defaults.data(forKey:"otherSportFollowedTeams"),let v=try? JSONDecoder().decode([String:SportParticipant].self,from:d){followedTeams=v}
+        if let d=defaults.data(forKey:"otherSportPinnedLeagues"),let v=try? JSONDecoder().decode(Set<SportKind>.self,from:d){pinnedSports=v}
     }
     var visible:[SportGame]{
         let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -176,6 +187,28 @@ import Combine
             guard generation==id,!Task.isCancelled else{return}
             stale=updatedAt != nil;self.error=error.localizedDescription
         }
+    }
+    var savedForSelected:[SportGame]{saved.values.filter{$0.sport==selected}.sorted{$0.startsAt<$1.startsAt}}
+    var followedTeamsForSelected:[SportParticipant]{followedTeams.values.filter{$0.id.hasPrefix(selected.rawValue+":")}.sorted{$0.name<$1.name}}
+    var followedGames:[SportGame]{games.filter{g in g.sport==selected && (pinnedSports.contains(g.sport)||isSaved(g)||followedTeams[g.home.id] != nil||followedTeams[g.away.id] != nil)}}
+    func isFollowing(_ team:SportParticipant)->Bool{followedTeams[team.id] != nil}
+    func toggleFollow(_ team:SportParticipant){
+        guard team.id.hasPrefix(selected.rawValue+":") else{return}
+        if isFollowing(team){followedTeams.removeValue(forKey:team.id)}
+        else if followedTeams.count<200{followedTeams[team.id]=team}
+        if let d=try? JSONEncoder().encode(followedTeams){defaults.set(d,forKey:"otherSportFollowedTeams")}
+    }
+    func togglePin(_ sport:SportKind){
+        if pinnedSports.contains(sport){pinnedSports.remove(sport)}else{pinnedSports.insert(sport)}
+        if let d=try? JSONEncoder().encode(pinnedSports){defaults.set(d,forKey:"otherSportPinnedLeagues")}
+    }
+    func loadDirectory(_ sport:SportKind,force:Bool=false) async {
+        guard sport != .football,enabled.contains(sport),!directoryLoading.contains(sport) else{return}
+        if !force,let existing=directories[sport],Date().timeIntervalSince(existing.updatedAt)<3600,!existing.stale{return}
+        directoryLoading.insert(sport);directoryErrors[sport]=nil
+        defer{directoryLoading.remove(sport)}
+        do{let result=try await api.teamDirectory(sport);guard !Task.isCancelled else{return};directories[sport]=result}
+        catch{guard !Task.isCancelled else{return};directoryErrors[sport]=error.localizedDescription}
     }
     func isSaved(_ game:SportGame)->Bool{saved[game.id] != nil}
     func toggleSaved(_ game:SportGame){

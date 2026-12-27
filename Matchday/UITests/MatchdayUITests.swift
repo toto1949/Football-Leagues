@@ -134,4 +134,42 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Live snapshot • PitchAPI"].waitForExistence(timeout:35))
         let liveShot=XCTAttachment(screenshot:app.screenshot());liveShot.name="Verified PitchAPI live soccer snapshot";liveShot.lifetime = .keepAlways;add(liveShot)
     }
+    func testProfileNavigationAndSportContextAcrossTabs() throws {
+        let app=XCUIApplication()
+        app.launchArguments=[]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        app.tabBars.buttons["Tables"].tap()
+        XCTAssertTrue(app.staticTexts["PTS"].waitForExistence(timeout:110))
+        let club=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "table-team-")).firstMatch
+        XCTAssertTrue(club.waitForExistence(timeout:10));club.tap()
+        XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["club-profile-follow"].exists)
+        app.navigationBars["Team profile"].buttons.firstMatch.tap()
+        app.buttons["Choose sport"].tap()
+        XCTAssertTrue(app.buttons["choose-sport-basketball"].waitForExistence(timeout:25))
+        app.buttons["choose-sport-basketball"].tap()
+        XCTAssertTrue(app.navigationBars["NBA Tables"].waitForExistence(timeout:20))
+        XCTAssertTrue(app.staticTexts["Standings unavailable"].exists)
+        XCTAssertFalse(app.staticTexts["PTS"].exists)
+        let teams=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "directory-team-basketball:"))
+        if teams.firstMatch.waitForExistence(timeout:40){
+            teams.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
+            XCTAssertTrue(app.buttons["sports-profile-follow"].exists)
+            let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Real NBA team profile";shot.lifetime = .keepAlways;add(shot)
+        }
+        app.tabBars.buttons["Following"].tap()
+        XCTAssertTrue(app.staticTexts["NBA following"].waitForExistence(timeout:15))
+        XCTAssertFalse(app.staticTexts["Your clubs"].exists)
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Basketball"].firstMatch.exists)
+        app.buttons["Choose sport"].tap()
+        app.buttons["choose-sport-football"].tap()
+        app.tabBars.buttons["Tables"].tap()
+        XCTAssertTrue(app.staticTexts["PTS"].waitForExistence(timeout:110))
+        app.tabBars.buttons["Following"].tap()
+        XCTAssertTrue(app.staticTexts["Football following"].waitForExistence(timeout:10))
+    }
 }

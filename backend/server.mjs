@@ -26,6 +26,8 @@ const server=http.createServer(async(req,res)=>{try{
    if(!match)return json(res,404,{error:'Match not found'});
    return json(res,200,await pitch.details(match,date));
  }
+ if(req.method==='GET'&&/^\/v2\/sports\/[A-Za-z]+\/teams$/.test(url.pathname))return json(res,200,await multi.teams(url.pathname.split('/')[3]));
+ if(req.method==='GET'&&/^\/v2\/football\/teams\/[0-9]+$/.test(url.pathname))return json(res,200,await provider.teamProfile(Number(url.pathname.split('/').pop())));
  if(req.method==='GET'&&url.pathname==='/v1/matches')return json(res,200,await provider.matches(url.searchParams.get('date')));
  if(req.method==='GET'&&/^\/v1\/standings\/[A-Z0-9]+$/.test(url.pathname))return json(res,200,await provider.standings(url.pathname.split('/').pop()));
  if(req.method==='PUT'&&url.pathname==='/v1/device'){if(!db)return json(res,503,{error:'Live alerts not configured'});let p=await readJSON(req),secret=req.headers.authorization?.replace(/^Bearer /,'');if(!allowedID(p.id)||!allowedSecret(secret)||typeof p.token!=='string'||!/^[a-f0-9]{32,256}$/.test(p.token)||!Array.isArray(p.teams)||p.teams.length>50||p.teams.some(x=>!Number.isSafeInteger(x)||x<=0))return json(res,400,{error:'Invalid subscription'});let ok=db.register(p.id,secret,p.token,[...new Set(p.teams)]);return json(res,ok?200:403,{ok});}

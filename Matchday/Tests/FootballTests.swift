@@ -61,4 +61,33 @@ final class FootballTests:XCTestCase {
         XCTAssertNil(d.homeScore)
         XCTAssertEqual(d.stats?.count,0)
     }
+    @MainActor func testFollowingAndSavedGamesAreIsolatedBySport() throws {
+        let suite="MatchdaySportTests.\(UUID().uuidString)"
+        let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer{defaults.removePersistentDomain(forName:suite)}
+        // Namespaced team IDs protect even when upstream sports reuse the same numeric ID.
+        let store=MultiSportsStore(defaults:defaults,enabledSports:[.basketball,.americanFootball,.baseball])
+        let nba=SportParticipant(id:"basketball:1",name:"Example NBA",code:"NBA")
+        let nfl=SportParticipant(id:"americanFootball:1",name:"Example NFL",code:"NFL")
+        let game=SportGame(id:"basketball:2",sport:.basketball,league:"NBA",startsAt:Date(),scheduleDate:"2026-12-27",status:"final",detail:nil,home:nba,away:.init(id:"basketball:3",name:"Other NBA",code:"ON"),homeScore:100,awayScore:98,venue:nil)
+        store.select(.basketball);store.toggleFollow(nba);store.toggleSaved(game);store.togglePin(.basketball)
+        XCTAssertEqual(store.followedTeamsForSelected.map(\.id),[nba.id])
+        XCTAssertEqual(store.savedForSelected.map(\.id),[game.id])
+        store.select(.americanFootball);store.toggleFollow(nfl)
+        XCTAssertEqual(store.followedTeamsForSelected.map(\.id),[nfl.id]);XCTAssertTrue(store.savedForSelected.isEmpty)
+        XCTAssertFalse(store.pinnedSports.contains(.americanFootball))
+        store.select(.basketball);XCTAssertEqual(store.followedTeamsForSelected.map(\.id),[nba.id])
+        XCTAssertEqual(store.savedForSelected.map(\.id),[game.id])
+        let restored=MultiSportsStore(defaults:defaults,enabledSports:[.basketball,.americanFootball])
+        restored.select(.basketball);XCTAssertTrue(restored.isFollowing(nba));XCTAssertTrue(restored.pinnedSports.contains(.basketball))
+    }
+    func testTeamProfileDecodingDoesNotInventSquadOrRanking() throws {
+        let raw="""
+        {"teams":[{"id":"basketball:1","name":"Example","code":"EX","region":"City","conference":"East","division":"Central"}],"updatedAt":"2026-12-27T18:00:00Z","stale":false,"provider":"BALLDONTLIE","standingsAvailable":false}
+        """
+        let directory=try FootballAPI.decoder.decode(SportTeamDirectory.self,from:Data(raw.utf8))
+        XCTAssertFalse(directory.standingsAvailable)
+        XCTAssertEqual(directory.teams.first?.participant.id,"basketball:1")
+        XCTAssertEqual(directory.teams.first?.conference,"East")
+    }
 }

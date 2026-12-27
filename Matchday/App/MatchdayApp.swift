@@ -38,10 +38,10 @@ struct RootTabs:View {
     @State private var tab=0
     var body:some View {
         TabView(selection:$tab) {
-            NavigationStack{if multi.selected == .football {ScoresView()}else{MultiScoresView()}}.tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
-            NavigationStack{StandingsView()}.tabItem{Label("Tables",systemImage:"list.number")}.tag(1)
-            NavigationStack{FavoritesView()}.tabItem{Label("Following",systemImage:"star")}.tag(2)
-            NavigationStack{SettingsView()}.tabItem{Label("Settings",systemImage:"gearshape")}.tag(3)
+            NavigationStack{if multi.selected == .football {ScoresView()}else{MultiScoresView()}}.id(multi.selected).tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
+            NavigationStack{if multi.selected == .football{StandingsView().sportContextPicker()}else{SportCompetitionProfileView(sport:multi.selected,root:true).sportContextPicker()}}.id(multi.selected).tabItem{Label("Tables",systemImage:"list.number")}.tag(1)
+            NavigationStack{FavoritesView().sportContextPicker()}.id(multi.selected).tabItem{Label("Following",systemImage:"star")}.tag(2)
+            NavigationStack{SettingsView().sportContextPicker()}.id(multi.selected).tabItem{Label("Profile",systemImage:"person.crop.circle")}.tag(3)
         }
         .task {await multi.refreshCapabilities()}
         .task(id:multi.selected.rawValue+":"+MatchDate.key(store.date)) {
@@ -258,7 +258,9 @@ struct MultiScoresView:View {
                 }
                 if !multi.visible.isEmpty{
                     VStack(spacing:0){
-                        HStack{Image(systemName:multi.selected.icon).foregroundStyle(Theme.accent);Text(multi.selected.leagueTitle).font(.headline);Spacer();Text("UNITED STATES").font(.caption2).foregroundStyle(.secondary)}.padding(12)
+                        NavigationLink{SportCompetitionProfileView(sport:multi.selected)}label:{
+                            HStack{Image(systemName:multi.selected.icon).foregroundStyle(Theme.accent);Text(multi.selected.leagueTitle).font(.headline);Spacer();Text("UNITED STATES").font(.caption2).foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}
+                        }.buttonStyle(.plain).padding(12).accessibilityIdentifier("sport-competition-profile")
                         Divider()
                         ForEach(multi.visible){game in
                             HStack(spacing:0){
@@ -316,15 +318,15 @@ struct SportGameDetail:View {
         ScrollView{
             VStack(alignment:.leading,spacing:16){
                 VStack(spacing:12){
-                    Text(current.league).font(.headline)
+                    NavigationLink{SportCompetitionProfileView(sport:current.sport)}label:{Label(current.league,systemImage:"chevron.right").font(.headline)}.buttonStyle(.plain)
                     HStack(alignment:.center,spacing:8){
-                        VStack{Text(current.home.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                        NavigationLink{SportTeamProfileView(team:current.home,sport:current.sport)}label:{VStack{Text(current.home.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}}.buttonStyle(.plain).frame(maxWidth:.infinity).accessibilityIdentifier("sport-home-profile")
                         VStack{
                             if let h=current.homeScore,let a=current.awayScore{Text("\(h) : \(a)").font(.title.monospacedDigit().bold())}
                             else{Text(current.startsAt,format:.dateTime.hour().minute()).font(.title3.monospacedDigit().bold())}
                             Text(current.statusLabel).font(.caption).foregroundStyle(.secondary)
                         }
-                        VStack{Text(current.away.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                        NavigationLink{SportTeamProfileView(team:current.away,sport:current.sport)}label:{VStack{Text(current.away.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}}.buttonStyle(.plain).frame(maxWidth:.infinity).accessibilityIdentifier("sport-away-profile")
                     }
                     Button{multi.toggleSaved(current)}label:{Label(multi.isSaved(current) ? "Game saved":"Save game",systemImage:multi.isSaved(current) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
                 }.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:16))
@@ -346,10 +348,12 @@ struct CompetitionSection:View {
                 Image(systemName:group.competition.hasLeagueTable ? "trophy.fill" : "globe.europe.africa.fill")
                     .font(.system(size:15)).foregroundStyle(Theme.accent)
                     .frame(width:32,height:32).background(Theme.accent.opacity(0.10),in:RoundedRectangle(cornerRadius:8))
-                VStack(alignment:.leading,spacing:2){
-                    Text(group.competition.name).font(.subheadline.weight(.semibold))
-                    Text(group.competition.region.uppercased()).font(.caption2).tracking(0.6).foregroundStyle(Theme.muted)
-                }
+                NavigationLink{FootballCompetitionProfileView(competition:group.competition)}label:{
+                    VStack(alignment:.leading,spacing:2){
+                        HStack{Text(group.competition.name).font(.subheadline.weight(.semibold));Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.secondary)}
+                        Text(group.competition.region.uppercased()).font(.caption2).tracking(0.6).foregroundStyle(Theme.muted)
+                    }
+                }.buttonStyle(.plain).accessibilityIdentifier("competition-profile-\(group.id)")
                 Spacer()
                 Button{store.togglePin(group.competition)}label:{
                     Image(systemName:store.isPinned(group.competition) ? "pin.fill":"pin").frame(width:40,height:44)
@@ -475,15 +479,15 @@ struct MatchDetail:View {
     }
     private var scoreHeader:some View {
         VStack(spacing:12){
-            Text(current.competition.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+            NavigationLink{FootballCompetitionProfileView(competition:current.competition)}label:{Label(current.competition.name,systemImage:"chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)}.buttonStyle(.plain).accessibilityIdentifier("match-competition-profile")
             HStack(alignment:.top,spacing:12){
-                VStack(spacing:8){ClubBadge(team:current.home);Text(current.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                NavigationLink{FootballTeamProfileView(team:current.home,competition:current.competition)}label:{VStack(spacing:8){ClubBadge(team:current.home);Text(current.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}}.buttonStyle(.plain).frame(maxWidth:.infinity).accessibilityIdentifier("home-team-profile")
                 VStack(spacing:6){
                     if let h=scoreHome,let a=scoreAway{Text("\(h) : \(a)").font(.system(.largeTitle,design:.rounded,weight:.bold)).monospacedDigit()}
                     else{Text(current.utcDate,format:.dateTime.hour().minute()).font(.title2.monospacedDigit().bold())}
                     Text(status).font(.caption.weight(.semibold)).foregroundStyle(detail.freshLive ? Theme.accent:Theme.muted)
                 }.frame(maxWidth:.infinity)
-                VStack(spacing:8){ClubBadge(team:current.away);Text(current.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                NavigationLink{FootballTeamProfileView(team:current.away,competition:current.competition)}label:{VStack(spacing:8){ClubBadge(team:current.away);Text(current.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}}.buttonStyle(.plain).frame(maxWidth:.infinity).accessibilityIdentifier("away-team-profile")
             }
             if detail.freshLive,let at=detail.data?.sourceFetchedAt{
                 HStack(spacing:5){Circle().fill(Theme.accent).frame(width:7,height:7);Text("Live snapshot • PitchAPI").font(.caption.weight(.semibold));Spacer();Text(at,style:.relative).font(.caption2)}.foregroundStyle(Theme.accent)
@@ -536,18 +540,21 @@ struct FootballLineupsView:View {
                 HStack{Text(side.confirmed ? "Confirmed starting XI":"Lineup not confirmed").font(.subheadline.weight(.semibold));Spacer();Text(side.formation ?? "–").font(.headline.monospacedDigit()).foregroundStyle(Theme.accent)}
                 if let coach=side.coach{Text("Coach: "+coach).font(.caption).foregroundStyle(.secondary)}
                 if side.confirmed && side.starters.count==11 && side.starters.allSatisfy({$0.x != nil&&$0.y != nil}){LineupPitch(players:side.starters)}
-                if !side.starters.isEmpty{Text("Starting XI").font(.headline);lineupList(side.starters)}
-                if !side.substitutes.isEmpty{Text("Substitutes").font(.headline);lineupList(side.substitutes)}
+                if !side.starters.isEmpty{Text("Starting XI").font(.headline);lineupList(side.starters,team:selected==0 ? home:away)}
+                if !side.substitutes.isEmpty{Text("Substitutes").font(.headline);lineupList(side.substitutes,team:selected==0 ? home:away)}
             }else{EmptyPanel(icon:"person.3",title:"Team sheet unavailable",detail:"No confirmed lineup for this club.")}
         }
     }
-    private func lineupList(_ players:[PitchPlayer])->some View {
+    private func lineupList(_ players:[PitchPlayer],team:String)->some View {
         VStack(spacing:0){ForEach(players){p in
-            HStack(spacing:11){Text(p.number ?? "–").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.accent).frame(width:34,height:32).background(Theme.accent.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
-                Text(p.name).font(.subheadline.weight(.medium));if p.captain{Text("C").font(.caption2.weight(.bold)).foregroundStyle(.secondary)}
-                Spacer()
-                if let status=p.status{Text(status.replacingOccurrences(of:"_",with:" ").capitalized).font(.caption2).foregroundStyle(.secondary)}
-            }.padding(9)
+            NavigationLink{PlayerMatchProfileView(player:p,team:team)}label:{
+                HStack(spacing:11){Text(p.number ?? "–").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(Theme.accent).frame(width:34,height:32).background(Theme.accent.opacity(0.12),in:RoundedRectangle(cornerRadius:7))
+                    Text(p.name).font(.subheadline.weight(.medium));if p.captain{Text("C").font(.caption2.weight(.bold)).foregroundStyle(.secondary)}
+                    Spacer()
+                    if let status=p.status{Text(status.replacingOccurrences(of:"_",with:" ").capitalized).font(.caption2).foregroundStyle(.secondary)}
+                    Image(systemName:"chevron.right").font(.caption2).foregroundStyle(.secondary)
+                }.padding(9)
+            }.buttonStyle(.plain)
             if p.id != players.last?.id{Divider().padding(.leading,12)}
         }}.background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
     }
@@ -609,11 +616,10 @@ struct FootballPlayersView:View {
             Picker("Team",selection:$selected){Text(home).tag(0);Text(away).tag(1)}.pickerStyle(.segmented)
             if let side=selected==0 ? lineups.home:lineups.away {
                 ForEach(side.starters+side.substitutes){player in
-                    DisclosureGroup{
-                        if player.stats.isEmpty{Text("Player statistics not available yet.").font(.footnote).foregroundStyle(.secondary)}
-                        else{ForEach(player.stats){stat in HStack{Text(stat.title).font(.subheadline);Spacer();Text(stat.value).font(.subheadline.monospacedDigit().weight(.semibold))}.padding(.vertical,4)}}
-                    }label:{HStack{Text(player.number ?? "–").font(.caption.monospacedDigit().bold()).foregroundStyle(Theme.accent).frame(width:28);Text(player.name).font(.subheadline.weight(.medium))}}
-                        .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                    NavigationLink{PlayerMatchProfileView(player:player,team:selected==0 ? home:away)}label:{
+                        HStack{Text(player.number ?? "–").font(.caption.monospacedDigit().bold()).foregroundStyle(Theme.accent).frame(width:28);Text(player.name).font(.subheadline.weight(.medium));Spacer();Image(systemName:"chevron.right").foregroundStyle(.secondary)}
+                            .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                    }.buttonStyle(.plain).accessibilityIdentifier("player-profile-"+player.id)
                 }
             }else{EmptyPanel(icon:"person",title:"Player statistics unavailable",detail:"This team has no published data yet.")}
         }
@@ -628,6 +634,9 @@ struct StandingsView:View {
                 VStack(alignment:.leading,spacing:3){
                     Text("FOOTBALL STANDINGS").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.accent)
                     Picker("League",selection:$league){ForEach(LeagueOption.supported){Text($0.title).tag($0.id)}}.pickerStyle(.menu)
+                    if let competition=FootballCompetition.catalog.first(where:{$0.code==league}){
+                        NavigationLink{FootballCompetitionProfileView(competition:competition)}label:{Label("Competition profile",systemImage:"chevron.right").font(.caption.weight(.semibold))}
+                    }
                 }
                 Spacer()
                 Button{
@@ -639,7 +648,10 @@ struct StandingsView:View {
             if let error=store.standingsError{EmptyPanel(icon:"chart.bar.xaxis",title:"Standings",detail:error)}
             if !store.standings.isEmpty{
                 HStack{Text("#").frame(width:29);Text("Club");Spacer();Text("P").frame(width:35);Text("GD").frame(width:35);Text("PTS").frame(width:42)}.font(.caption.weight(.semibold)).foregroundStyle(Theme.muted).padding(.horizontal,8)
-                ForEach(store.standings){row in HStack(spacing:8){Text(String(row.position)).frame(width:29);Text(row.team.name).font(.subheadline.weight(.medium));Spacer(minLength:3);Text(String(row.played)).frame(width:35);Text(String(row.goalDifference)).frame(width:35);Text(String(row.points)).fontWeight(.bold).foregroundStyle(Theme.accent).frame(width:42)}.font(.subheadline.monospacedDigit()).padding(.vertical,13).padding(.horizontal,8).background(Theme.panel,in:RoundedRectangle(cornerRadius:12)).accessibilityElement(children:.combine)}
+                ForEach(store.standings){row in
+                    NavigationLink{FootballTeamProfileView(team:row.team,competition:FootballCompetition.catalog.first(where:{$0.code==league}),standing:row)}label:{StandingRowView(row:row)}
+                        .buttonStyle(.plain).accessibilityIdentifier("table-team-"+String(row.team.id))
+                }
             }else if !store.standingsLoading && store.standingsError==nil{EmptyPanel(icon:"list.number",title:"No standings available",detail:"Try selecting another competition.")}
             Text("Football data provided by the Football-Data.org API").font(.caption).foregroundStyle(Theme.muted)
         }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Tables").task(id:league){await store.loadStandings(league)}.refreshable{await store.loadStandings(league)}
@@ -650,56 +662,99 @@ struct FavoritesView:View{
     @EnvironmentObject private var multi:MultiSportsStore
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            if store.favorites.isEmpty && store.pinnedCompetitions.isEmpty && store.savedMatches.isEmpty && multi.saved.isEmpty{EmptyPanel(icon:"star",title:"Make matchday yours",detail:"Save a match, pin a league, or follow your favorite clubs.")}
-            else{
-                if !multi.saved.isEmpty{
-                    Text("Saved sports games").font(.headline)
-                    Text("Saved scores may be older than the current feed.").font(.caption).foregroundStyle(.secondary)
-                    ForEach(multi.saved.values.sorted{$0.startsAt<$1.startsAt}){g in
-                        HStack{
-                            NavigationLink(value:g){SportGameRow(game:g)}.buttonStyle(.plain)
-                            Button{multi.toggleSaved(g)}label:{Image(systemName:"star.fill").padding(8)}.accessibilityLabel("Unsave game")
-                        }.background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
-                    }
+            Label(multi.selected == .football ? "Football following" : multi.selected.leagueTitle+" following",systemImage:multi.selected.icon)
+                .font(.headline).foregroundStyle(Theme.accent).accessibilityIdentifier("following-sport")
+            if multi.selected == .football{footballContent}else{multiContent}
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Following")
+            .navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}
+            .navigationDestination(for:SportGame.self){SportGameDetail(game:$0)}
+    }
+    @ViewBuilder private var footballContent:some View {
+        if store.favorites.isEmpty && store.pinnedCompetitions.isEmpty && store.savedMatches.isEmpty {
+            EmptyPanel(icon:"star",title:"Make matchday yours",detail:"Save a football match, pin a league, or follow your favorite clubs.")
+        }else{
+            if !store.pinnedCompetitions.isEmpty{
+                Text("Pinned leagues").font(.headline)
+                ForEach(store.pinnedCompetitions.keys.sorted(),id:\.self){code in
+                    let c=FootballCompetition(code:code,name:store.pinnedCompetitions[code] ?? code)
+                    HStack{NavigationLink{FootballCompetitionProfileView(competition:c)}label:{Label(c.name,systemImage:"trophy")}.buttonStyle(.plain);Spacer();Button{store.togglePin(c)}label:{Image(systemName:"pin.slash")}.accessibilityLabel("Unpin league")}
+                        .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
                 }
-                if !store.pinnedCompetitions.isEmpty {
-                    Text("Pinned leagues").font(.headline)
-                    ForEach(store.pinnedCompetitions.keys.sorted(),id:\.self){code in
-                        HStack{Label(store.pinnedCompetitions[code] ?? code,systemImage:"trophy");Spacer();Button{store.togglePin(.init(code:code,name:store.pinnedCompetitions[code] ?? code))}label:{Image(systemName:"pin.slash")}.accessibilityLabel("Unpin league")}
-                            .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
-                    }
-                }
-                if !store.savedMatches.isEmpty {
-                    Text("Saved matches").font(.headline)
-                    Text("Saved fixtures may be older than the selected day's scores.").font(.caption).foregroundStyle(.secondary)
-                    ForEach(store.savedMatches.values.sorted{$0.utcDate<$1.utcDate}){m in
-                        HStack{NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain);Button{store.toggleSaved(m)}label:{Image(systemName:"star.fill").padding(8)}.accessibilityLabel("Unsave match")}
-                            .background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
-                    }
-                }
-                if !store.favorites.isEmpty {Text("Your clubs").font(.headline)}
-                ForEach(store.favorites.keys.sorted(),id:\.self){id in HStack{Text(store.favorites[id] ?? "Club");Spacer();Button{store.toggle(.init(id:id,name:store.favorites[id] ?? "Club",code:""))}label:{Image(systemName:"star.slash")}.accessibilityLabel("Unfollow club")}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
-                Text("Selected day's matches").font(.headline)
-                if store.followedMatches.isEmpty{Text("No matches for your follows on this day.").foregroundStyle(Theme.muted)}
-                ForEach(store.followedMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
             }
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Following").navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}.navigationDestination(for:SportGame.self){SportGameDetail(game:$0)}
+            if !store.savedMatches.isEmpty{
+                Text("Saved matches").font(.headline)
+                Text("Saved fixtures may be older than the selected day's scores.").font(.caption).foregroundStyle(.secondary)
+                ForEach(store.savedMatches.values.sorted{$0.utcDate<$1.utcDate}){m in
+                    HStack{NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain);Button{store.toggleSaved(m)}label:{Image(systemName:"star.fill").padding(8)}.accessibilityLabel("Unsave match")}
+                        .background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                }
+            }
+            if !store.favorites.isEmpty{Text("Your clubs").font(.headline)}
+            ForEach(store.favorites.keys.sorted(),id:\.self){id in
+                let club=FootballTeam(id:id,name:store.favorites[id] ?? "Club",code:"")
+                HStack{NavigationLink{FootballTeamProfileView(team:club,competition:nil)}label:{Text(club.name)}.buttonStyle(.plain);Spacer();Button{store.toggle(club)}label:{Image(systemName:"star.slash")}.accessibilityLabel("Unfollow club")}
+                    .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+            }
+            Text("Selected day's matches").font(.headline)
+            if store.followedMatches.isEmpty{Text("No matches for your follows on this day.").foregroundStyle(Theme.muted)}
+            ForEach(store.followedMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+        }
+    }
+    @ViewBuilder private var multiContent:some View{
+        let sport=multi.selected
+        if multi.savedForSelected.isEmpty && multi.followedTeamsForSelected.isEmpty && !multi.pinnedSports.contains(sport){
+            EmptyPanel(icon:"star",title:"Follow "+sport.leagueTitle,detail:"Save a game, follow a team, or pin the competition. Other sports' follows are kept separately.")
+        }else{
+            if multi.pinnedSports.contains(sport){
+                Text("Pinned leagues").font(.headline)
+                HStack{NavigationLink{SportCompetitionProfileView(sport:sport)}label:{Label(sport.leagueTitle,systemImage:"trophy")}.buttonStyle(.plain);Spacer();Button{multi.togglePin(sport)}label:{Image(systemName:"pin.slash")}.accessibilityLabel("Unpin league")}
+                    .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+            }
+            if !multi.followedTeamsForSelected.isEmpty{Text("Your teams").font(.headline)}
+            ForEach(multi.followedTeamsForSelected){team in
+                HStack{NavigationLink{SportTeamProfileView(team:team,sport:sport)}label:{Text(team.name)}.buttonStyle(.plain);Spacer();Button{multi.toggleFollow(team)}label:{Image(systemName:"star.slash")}.accessibilityLabel("Unfollow team")}
+                    .padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+            }
+            if !multi.savedForSelected.isEmpty{Text("Saved sports games").font(.headline)}
+            ForEach(multi.savedForSelected){g in HStack{
+                NavigationLink(value:g){SportGameRow(game:g)}.buttonStyle(.plain)
+                Button{multi.toggleSaved(g)}label:{Image(systemName:"star.fill").padding(8)}.accessibilityLabel("Unsave game")
+            }.background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+            Text("Selected day's games").font(.headline)
+            if multi.followedGames.isEmpty{Text("No games for your follows on this day.").foregroundStyle(.secondary)}
+            ForEach(multi.followedGames){g in NavigationLink(value:g){SportGameRow(game:g)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+        }
     }
 }
 struct SettingsView:View {
     @EnvironmentObject private var store:MatchdayStore
+    @EnvironmentObject private var multi:MultiSportsStore
+    @AppStorage("matchdayDisplayName") private var displayName=""
     @EnvironmentObject private var alerts:AlertManager
     @AppStorage("matchdayAppearance") private var appearance="System"
     var body:some View{
         List{
+            Section("Your profile"){
+                HStack(spacing:14){Image(systemName:"person.crop.circle.fill").font(.system(size:52)).foregroundStyle(Theme.accent)
+                    VStack(alignment:.leading){Text(displayName.isEmpty ? "Sports fan":displayName).font(.title3.bold());Text(multi.selected.title).font(.caption).foregroundStyle(.secondary)}}
+                TextField("Display name (optional)",text:$displayName).textContentType(.nickname)
+                LabeledContent("Followed teams",value:String(multi.selected == .football ? store.favorites.count:multi.followedTeamsForSelected.count))
+                LabeledContent("Saved games",value:String(multi.selected == .football ? store.savedMatches.count:multi.savedForSelected.count))
+                LabeledContent("Pinned competitions",value:String(multi.selected == .football ? store.pinnedCompetitions.count:multi.pinnedSports.contains(multi.selected) ? 1:0))
+                Text("Your profile and preferences stay on this device.").font(.caption).foregroundStyle(.secondary)
+            }
             Section("Appearance"){
                 Picker("Theme",selection:$appearance){ForEach(["System","Light","Dark"],id:\.self){Text($0)}}
             }
             Section("Match alerts"){
+                if multi.selected != .football {
+                    Text("Live score alerts are not enabled for "+multi.selected.leagueTitle+".")
+                }else{
                 Text("Kickoff reminders are available for upcoming fixtures. Live score alerts require a live data plan and an available push service.")
                 Text(alerts.status).foregroundStyle(Theme.muted)
                 Button(alerts.enabled ? "Turn off live alerts":"Enable live alerts"){Task{if alerts.enabled{await alerts.stop()}else{await alerts.start(teams:store.favoriteIDs)}}}.disabled(!alerts.enabled && store.dataMode != "live")
                 Button("Open notification settings"){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}
+                }
             }
             Section("Data and privacy"){
                 Text("Club favorites, pinned competitions and saved matches and sports games are stored on your device. If you opt into live alerts, your device token and followed club IDs are stored on the alert server. Turning alerts off removes that subscription.")
@@ -709,6 +764,251 @@ struct SettingsView:View {
                 if let url=URL(string:Bundle.main.object(forInfoDictionaryKey:"FOOTBALL_PRIVACY_URL") as? String ?? ""),url.scheme=="https"{Link("Privacy policy",destination:url)}
             }
             Section("About"){Text("Football Leagues");Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.0"));Link("Support and feedback",destination:URL(string:"https://github.com/toto1949/Football-Leagues/issues")!)}
-        }.navigationTitle("Settings")
+        }.navigationTitle("Profile")
+    }
+}
+
+private struct SportContextModifier:ViewModifier {
+    @EnvironmentObject private var multi:MultiSportsStore
+    @State private var showing=false
+    func body(content:Content)->some View {
+        content.toolbar {
+            ToolbarItem(placement:.topBarLeading){
+                Button{showing=true}label:{Label(multi.selected.title,systemImage:multi.selected.icon).font(.subheadline.weight(.semibold))}
+                    .accessibilityLabel("Choose sport")
+            }
+        }.sheet(isPresented:$showing){SportPicker()}
+    }
+}
+private extension View {
+    func sportContextPicker()->some View{modifier(SportContextModifier())}
+}
+struct ProfileHeader:View {
+    let name:String
+    let subtitle:String
+    let icon:String
+    var abbreviation:String?=nil
+    var body:some View{
+        VStack(spacing:10){
+            ZStack{
+                RoundedRectangle(cornerRadius:20).fill(Theme.accent.opacity(0.12)).frame(width:80,height:80)
+                if let abbreviation{Text(abbreviation).font(.title2.bold()).foregroundStyle(Theme.accent).lineLimit(1).minimumScaleFactor(0.5)}
+                else{Image(systemName:icon).font(.system(size:34,weight:.medium)).foregroundStyle(Theme.accent)}
+            }.accessibilityHidden(true)
+            Text(name).font(.title2.bold()).multilineTextAlignment(.center)
+            Text(subtitle).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }.frame(maxWidth:.infinity).padding(18).background(Theme.panel,in:RoundedRectangle(cornerRadius:18))
+    }
+}
+struct ProfileFact:View {
+    let title:String
+    let value:String
+    var body:some View{
+        HStack{Text(title).foregroundStyle(.secondary);Spacer();Text(value).fontWeight(.semibold).multilineTextAlignment(.trailing)}
+            .font(.subheadline).padding(12).background(Theme.panel,in:RoundedRectangle(cornerRadius:10))
+    }
+}
+struct StandingRowView:View{
+    let row:Standing
+    var body:some View{
+        HStack(spacing:8){
+            Text(String(row.position)).frame(width:29)
+            Text(row.team.name).font(.subheadline.weight(.medium))
+            Spacer(minLength:3)
+            Text(String(row.played)).frame(width:35)
+            Text(String(row.goalDifference)).frame(width:35)
+            Text(String(row.points)).fontWeight(.bold).foregroundStyle(Theme.accent).frame(width:42)
+        }.font(.subheadline.monospacedDigit()).padding(.vertical,13).padding(.horizontal,8)
+            .background(Theme.panel,in:RoundedRectangle(cornerRadius:12)).accessibilityElement(children:.combine)
+    }
+}
+struct FootballCompetitionProfileView:View {
+    @EnvironmentObject private var store:MatchdayStore
+    let competition:FootballCompetition
+    @State private var table:StandingsEnvelope?
+    @State private var loading=false
+    @State private var error:String?
+    private var matches:[FootballMatch]{store.matches.filter{$0.competition.code==competition.code}}
+    private var teams:[FootballTeam] {
+        var seen=Set<Int>()
+        return ((table?.standings.map(\.team) ?? [])+matches.flatMap{[$0.home,$0.away]}).filter{$0.id>0 && seen.insert($0.id).inserted}.sorted{$0.name<$1.name}
+    }
+    var body:some View{
+        ScrollView{LazyVStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:competition.name,subtitle:competition.region+" · Football",icon:"trophy.fill")
+            Button{store.togglePin(competition)}label:{Label(store.isPinned(competition) ? "Competition pinned":"Pin competition",systemImage:store.isPinned(competition) ? "pin.fill":"pin").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
+            Text("Standings").font(.headline)
+            tableSection
+            Text("Matches on "+store.date.formatted(date:.abbreviated,time:.omitted)).font(.headline)
+            if matches.isEmpty{Text("No matches on the selected date.").foregroundStyle(.secondary)}
+            ForEach(matches){match in NavigationLink{MatchDetail(match:match)}label:{MatchCard(match:match)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+            Text("Teams").font(.headline)
+            if teams.isEmpty{Text("No teams available from this competition yet.").foregroundStyle(.secondary)}
+            ForEach(teams){team in
+                NavigationLink{FootballTeamProfileView(team:team,competition:competition,standing:table?.standings.first(where:{$0.team.id==team.id}))}label:{
+                    HStack{ClubBadge(team:team,compact:true);Text(team.name);Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}.padding(12).background(Theme.panel,in:RoundedRectangle(cornerRadius:10))
+                }.buttonStyle(.plain)
+            }
+            Text("Football data: Football-Data.org").font(.caption2).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea())
+            .navigationTitle("Competition profile").navigationBarTitleDisplayMode(.inline).task(id:competition.code){await load()}.refreshable{await load()}
+    }
+    @ViewBuilder private var tableSection:some View {
+        if loading{ProgressView("Loading standings…").frame(maxWidth:.infinity).padding()}
+        if let error{Text(error).foregroundStyle(.secondary).font(.footnote)}
+        if let rows=table?.standings,!rows.isEmpty{
+            if table?.stale==true{Text("Cached standings").font(.caption).foregroundStyle(.secondary)}
+            HStack{Text("#").frame(width:29);Text("Club");Spacer();Text("P").frame(width:35);Text("GD").frame(width:35);Text("PTS").frame(width:42)}.font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            ForEach(rows){row in
+                NavigationLink{FootballTeamProfileView(team:row.team,competition:competition,standing:row)}label:{StandingRowView(row:row)}.buttonStyle(.plain)
+            }
+        }else if !loading && error==nil{Text("No league table available for this competition.").foregroundStyle(.secondary)}
+    }
+    private func load() async {
+        guard competition.hasLeagueTable, store.dataMode != "demo" else{return}
+        loading=true;error=nil;defer{loading=false}
+        do{let result=try await FootballAPI().standings(competition.code);if !Task.isCancelled{table=result}}
+        catch{if !Task.isCancelled{self.error=error.localizedDescription}}
+    }
+}
+struct FootballTeamProfileView:View {
+    @EnvironmentObject private var store:MatchdayStore
+    let team:FootballTeam
+    let competition:FootballCompetition?
+    var standing:Standing?=nil
+    @State private var profile:ClubProfileEnvelope?
+    @State private var loading=false
+    @State private var error:String?
+    private var games:[FootballMatch]{store.matches.filter{$0.involves([team.id])}}
+    var body:some View{
+        ScrollView{LazyVStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:profile?.name ?? team.name,subtitle:profile?.region ?? competition?.name ?? "Football",icon:"sportscourt",abbreviation:team.initials)
+            Button{store.toggle(team)}label:{Label(store.favoriteIDs.contains(team.id) ? "Following team":"Follow team",systemImage:store.favoriteIDs.contains(team.id) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).accessibilityIdentifier("club-profile-follow")
+            if loading{ProgressView("Loading team profile…").frame(maxWidth:.infinity)}
+            if let error{Text(error).font(.footnote).foregroundStyle(.secondary);Button("Retry team details"){Task{await load()}}}
+            if let p=profile{
+                if p.stale{Text("Cached club information").font(.caption).foregroundStyle(.secondary)}
+                if let region=p.region{ProfileFact(title:"Country",value:region)}
+                if let venue=p.venue{ProfileFact(title:"Stadium",value:venue)}
+                if let founded=p.founded{ProfileFact(title:"Founded",value:String(founded))}
+            }
+            if let standing{
+                Text("Current league table").font(.headline)
+                ProfileFact(title:"Position",value:String(standing.position))
+                ProfileFact(title:"Played",value:String(standing.played))
+                ProfileFact(title:"Won / Drawn / Lost",value:"\\(standing.won) / \\(standing.draw) / \\(standing.lost)")
+                ProfileFact(title:"Points",value:String(standing.points))
+            }
+            Text("Competitions").font(.headline)
+            let competitions=profile?.competitions.isEmpty==false ? (profile?.competitions ?? []):competition.map{[$0]} ?? []
+            if competitions.isEmpty{Text("Competition details not available.").foregroundStyle(.secondary)}
+            ForEach(competitions){c in
+                NavigationLink{FootballCompetitionProfileView(competition:c)}label:{HStack{Label(c.name,systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(12).background(Theme.panel,in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)
+            }
+            Text("Selected day's matches").font(.headline)
+            if games.isEmpty{Text("No matches on the currently selected date.").foregroundStyle(.secondary)}
+            ForEach(games){match in NavigationLink{MatchDetail(match:match)}label:{MatchCard(match:match)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+            if let squad=profile?.squad,!squad.isEmpty{
+                Text("Squad").font(.headline)
+                ForEach(squad){player in NavigationLink{SquadPlayerProfileView(player:player,team:team.name)}label:{HStack{VStack(alignment:.leading){Text(player.name).fontWeight(.medium);if let position=player.position{Text(position).font(.caption).foregroundStyle(.secondary)}};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(12).background(Theme.panel,in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)}
+            }else if !loading{Text("Squad details are available when supplied by the data provider. Open a match to see confirmed lineups.").font(.caption).foregroundStyle(.secondary)}
+            Text("Club data: Football-Data.org").font(.caption2).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Team profile").navigationBarTitleDisplayMode(.inline).task(id:team.id){await load()}.refreshable{await load()}
+    }
+    private func load() async {
+        guard store.dataMode != "demo" else{return}
+        loading=true;error=nil;defer{loading=false}
+        do{let result=try await FootballAPI().teamProfile(team.id);if !Task.isCancelled{profile=result}}
+        catch{if !Task.isCancelled{self.error=error.localizedDescription}}
+    }
+}
+struct SquadPlayerProfileView:View {
+    let player:SquadPlayer;let team:String
+    var body:some View{
+        ScrollView{VStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:player.name,subtitle:team,icon:"person.crop.circle")
+            if let position=player.position{ProfileFact(title:"Position",value:position)}
+            if let nationality=player.nationality{ProfileFact(title:"Nationality",value:nationality)}
+            Text("Squad information from Football-Data.org. Open an individual match for available match statistics.").font(.caption).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline)
+    }
+}
+struct PlayerMatchProfileView:View {
+    let player:PitchPlayer;let team:String
+    var body:some View{
+        ScrollView{VStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:player.name,subtitle:team+" · Football",icon:"person.crop.circle",abbreviation:player.number)
+            if let number=player.number{ProfileFact(title:"Shirt number",value:number)}
+            if player.captain{ProfileFact(title:"Role",value:"Captain")}
+            if let status=player.status{ProfileFact(title:"Match status",value:status.replacingOccurrences(of:"_",with:" ").capitalized)}
+            Text("Match statistics").font(.headline)
+            if player.stats.isEmpty{EmptyPanel(icon:"chart.bar",title:"Not available yet",detail:"Player statistics are shown when published by PitchAPI.")}
+            ForEach(player.stats){stat in ProfileFact(title:stat.title,value:stat.value)}
+            Text("PitchAPI · stats for this match, not season totals.").font(.caption).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline)
+    }
+}
+struct SportCompetitionProfileView:View {
+    @EnvironmentObject private var multi:MultiSportsStore
+    @EnvironmentObject private var store:MatchdayStore
+    let sport:SportKind
+    var root=false
+    @State private var query=""
+    private var directory:SportTeamDirectory?{multi.directories[sport]}
+    private var teams:[SportTeamProfile] {
+        let all=directory?.teams ?? []
+        return all.filter{query.isEmpty||$0.name.localizedCaseInsensitiveContains(query)}.sorted{$0.name<$1.name}
+    }
+    var body:some View{
+        ScrollView{LazyVStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:sport.leagueTitle,subtitle:sport.title+" · United States",icon:sport.icon)
+            Button{multi.togglePin(sport)}label:{Label(multi.pinnedSports.contains(sport) ? "Competition pinned":"Pin competition",systemImage:multi.pinnedSports.contains(sport) ? "pin.fill":"pin").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
+            if root{EmptyPanel(icon:"list.number",title:"Standings unavailable",detail:"The current BALLDONTLIE free plan provides games and team directories, not official "+sport.leagueTitle+" standings.")}
+            HStack{Text(sport.leagueTitle+" teams").font(.headline);Spacer();if let directory{Text(String(directory.teams.count)).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)}}
+            if multi.directoryLoading.contains(sport)&&directory==nil{ProgressView("Loading teams…").frame(maxWidth:.infinity).padding()}
+            if let error=multi.directoryErrors[sport]{Text(error).font(.footnote).foregroundStyle(.secondary);Button("Retry team directory"){Task{await multi.loadDirectory(sport,force:true)}}}
+            if let directory, directory.stale{Text("Cached team directory").font(.caption).foregroundStyle(.secondary)}
+            if directory != nil{TextField("Search "+sport.leagueTitle+" teams",text:$query).textFieldStyle(.roundedBorder)}
+            ForEach(teams){team in
+                NavigationLink{SportTeamProfileView(team:team.participant,sport:sport)}label:{
+                    HStack(spacing:12){Text(team.participant.initials).font(.caption.bold()).foregroundStyle(Theme.accent).frame(width:38,height:38).background(Theme.accent.opacity(0.12),in:RoundedRectangle(cornerRadius:9))
+                        VStack(alignment:.leading,spacing:3){Text(team.name).font(.subheadline.weight(.semibold));Text([team.conference,team.division].compactMap{$0}.joined(separator:" · ")).font(.caption2).foregroundStyle(.secondary)}
+                        Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)
+                    }.padding(10).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                }.buttonStyle(.plain).accessibilityIdentifier("directory-team-"+team.id)
+            }
+            if multi.selected==sport{
+                Text("Selected day's games").font(.headline)
+                if multi.games.isEmpty{Text("No games on the selected date.").foregroundStyle(.secondary)}
+                ForEach(multi.games){game in NavigationLink{SportGameDetail(game:game)}label:{SportGameRow(game:game)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+            }
+            Text("Sports data: BALLDONTLIE. Team directory is not a league ranking.").font(.caption2).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle(root ? sport.leagueTitle+" Tables":"Competition profile")
+            .navigationBarTitleDisplayMode(.inline).task(id:sport){await multi.loadDirectory(sport)}.refreshable{await multi.loadDirectory(sport,force:true)}
+    }
+}
+struct SportTeamProfileView:View{
+    @EnvironmentObject private var multi:MultiSportsStore
+    let team:SportParticipant
+    let sport:SportKind
+    private var metadata:SportTeamProfile?{multi.directories[sport]?.teams.first(where:{$0.id==team.id})}
+    private var games:[SportGame]{multi.games.filter{$0.sport==sport&&($0.home.id==team.id||$0.away.id==team.id)}}
+    var body:some View{
+        ScrollView{LazyVStack(alignment:.leading,spacing:12){
+            ProfileHeader(name:team.name,subtitle:sport.leagueTitle+" · "+sport.title,icon:sport.icon,abbreviation:team.initials)
+            Button{multi.toggleFollow(team)}label:{Label(multi.isFollowing(team) ? "Following team":"Follow team",systemImage:multi.isFollowing(team) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).accessibilityIdentifier("sports-profile-follow")
+            if let metadata{
+                if let region=metadata.region{ProfileFact(title:"Location",value:region)}
+                if let conference=metadata.conference{ProfileFact(title:"Conference / league",value:conference)}
+                if let division=metadata.division{ProfileFact(title:"Division",value:division)}
+            }else if multi.directoryLoading.contains(sport){ProgressView("Loading team details…").frame(maxWidth:.infinity)}
+            else if let error=multi.directoryErrors[sport]{Text(error).font(.caption).foregroundStyle(.secondary);Button("Retry team details"){Task{await multi.loadDirectory(sport,force:true)}}}
+            NavigationLink{SportCompetitionProfileView(sport:sport)}label:{HStack{Label(sport.leagueTitle,systemImage:"trophy");Spacer();Image(systemName:"chevron.right")}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}.buttonStyle(.plain)
+            Text("Selected day's games").font(.headline)
+            if games.isEmpty{Text("No games on the selected date.").foregroundStyle(.secondary)}
+            ForEach(games){game in NavigationLink{SportGameDetail(game:game)}label:{SportGameRow(game:game)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
+            Text("Team data: BALLDONTLIE. League standings and extended player stats are not on the current free plan.").font(.caption2).foregroundStyle(.secondary)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Team profile").navigationBarTitleDisplayMode(.inline)
+            .task(id:sport){await multi.loadDirectory(sport)}
     }
 }

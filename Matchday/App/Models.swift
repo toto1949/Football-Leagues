@@ -286,3 +286,38 @@ struct PitchEvent:Codable,Identifiable {
         return "\(minute)'"
     }
 }
+
+struct ClubProfileEnvelope: Codable {
+    let team:FootballTeam
+    let name:String?
+    let region:String?
+    let venue:String?
+    let founded:Int?
+    let competitions:[FootballCompetition]
+    let squad:[SquadPlayer]
+    let updatedAt:Date
+    let stale:Bool
+    let provider:String
+}
+struct SquadPlayer:Codable,Identifiable {
+    let id:Int
+    let name:String
+    let position:String?
+    let nationality:String?
+}
+struct SportTeamProfile:Codable,Identifiable,Hashable {
+    let id:String
+    let name:String
+    let code:String
+    let region:String?
+    let conference:String?
+    let division:String?
+    var participant:SportParticipant{.init(id:id,name:name,code:code)}
+}
+struct SportTeamDirectory:Codable {
+    let teams:[SportTeamProfile]
+    let updatedAt:Date
+    let stale:Bool
+    let provider:String
+    let standingsAvailable:Bool
+}

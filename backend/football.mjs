@@ -56,6 +56,17 @@ export class Provider {
   const p=await this.get('matches?dateFrom='+date+'&dateTo='+nextDay(date));
   return {matches:(p.data.matches??[]).map(normalizeMatch),updatedAt:new Date(p.at).toISOString(),dataMode:this.mode,stale:p.stale};
  }
+ async teamProfile(id){
+  if(!Number.isSafeInteger(id)||id<=0)throw Object.assign(Error('Invalid team'),{status:400});
+  const p=await this.get('teams/'+id,6*3600000),t=p.data;
+  if(t.id!==id||typeof t.name!=='string')throw Object.assign(Error('Unexpected team record'),{status:502});
+  const clean=v=>typeof v==='string'&&v.trim()?v.trim().slice(0,120):null;
+  return {team:team(t),name:clean(t.name),region:clean(t.area?.name),venue:clean(t.venue),
+    founded:Number.isSafeInteger(t.founded)&&t.founded>1800?t.founded:null,
+    competitions:(t.runningCompetitions??[]).filter(c=>COMPETITIONS.includes(c.code)).map(c=>({code:c.code,name:clean(c.name)??c.code})),
+    squad:(t.squad??[]).filter(p=>Number.isSafeInteger(p.id)&&clean(p.name)).slice(0,80).map(p=>({id:p.id,name:clean(p.name),position:clean(p.position),nationality:clean(p.nationality)})),
+    updatedAt:new Date(p.at).toISOString(),stale:p.stale,provider:'Football-Data.org'};
+ }
  async standings(code){
   if(!COMPETITIONS.includes(code))throw Object.assign(Error('Unsupported competition'),{status:400});
   const p=await this.get('competitions/'+code+'/standings',5*60*1000);
