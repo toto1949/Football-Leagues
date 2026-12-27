@@ -46,3 +46,7 @@ These instructions will help you set up and run the project on your local machin
    ```
 
 2. build and run
+
+## App Store modernization candidate
+
+See [Matchday](Matchday/README.md) for the new SwiftUI app and [release readiness checklist](docs/APP_STORE_READINESS.md). The original UIKit sample is retained. The new app connects to the [server-side football data gateway](backend/) rather than bundling a provider secret. Real data and live push delivery require authorized provider/APNs configuration and device verification.
