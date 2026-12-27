@@ -9,4 +9,6 @@ Open `Matchday.xcodeproj` in Xcode 26 or newer. The redesigned score feed groups
 
 ## Multi-sport roadmap
 
-Football remains the only enabled sport. `SportKind` describes future sport choices and `FootballScheduleProviding` isolates the current licensed gateway from the presentation store. Future sports need their own licensed schedule/statistics adapter, sport-specific score shapes, stable namespaced IDs, per-sport cache and notification rules, and explicit availability checks. No mock scores appear for unavailable sports.
+Football uses Football-Data.org; NBA, NFL and MLB use BALLDONTLIE through the existing gateway only when enabled by its verified capabilities route. Games are grouped by provider schedule date and use namespaced IDs and nullable scores. The foreground scoreboard requests best-effort updates every 30 seconds for today; the gateway coalesces, caches and honors its provider quota. Football remains delayed until a live plan is configured. Tennis and hockey need separate authorized data plans. Other sports have local saved games, not unverified statistics or push subscriptions.
+
+Provider documentation: https://www.balldontlie.io/account/ and https://www.balldontlie.io/terms.

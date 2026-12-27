@@ -6,12 +6,13 @@ import UserNotifications
     @UIApplicationDelegateAdaptor(FootballAppDelegate.self) private var delegate
     @StateObject private var store=MatchdayStore()
     @StateObject private var alerts=AlertManager()
+    @StateObject private var multi=MultiSportsStore()
     @AppStorage("matchdayAppearance") private var appearance="System"
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
             RootTabs()
-                .environmentObject(store).environmentObject(alerts)
+                .environmentObject(store).environmentObject(alerts).environmentObject(multi)
                 .tint(Theme.accent)
                 .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
                 .task { if alerts.enabled { await alerts.start(teams:store.favoriteIDs) } }
@@ -32,24 +33,30 @@ enum Theme {
 }
 struct RootTabs:View {
     @EnvironmentObject private var store:MatchdayStore
+    @EnvironmentObject private var multi:MultiSportsStore
     @Environment(\.scenePhase) private var phase
     @State private var tab=0
     var body:some View {
         TabView(selection:$tab) {
-            NavigationStack{ScoresView()}.tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
+            NavigationStack{if multi.selected == .football {ScoresView()}else{MultiScoresView()}}.tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
             NavigationStack{StandingsView()}.tabItem{Label("Tables",systemImage:"list.number")}.tag(1)
             NavigationStack{FavoritesView()}.tabItem{Label("Following",systemImage:"star")}.tag(2)
             NavigationStack{SettingsView()}.tabItem{Label("Settings",systemImage:"gearshape")}.tag(3)
         }
-        .task(id:MatchDate.key(store.date)) {await store.load()}
-        .task(id:phase) {
-            guard phase == .active else{return}
+        .task {await multi.refreshCapabilities()}
+        .task(id:multi.selected.rawValue+":"+MatchDate.key(store.date)) {
+            if multi.selected == .football {await store.load()}else{await multi.load(on:store.date)}
+        }
+        .task(id:"\(phase)-\(tab)-\(multi.selected.rawValue)-\(MatchDate.key(store.date))") {
+            guard phase == .active,tab == 0,MatchDate.key(store.date)==MatchDate.key(Date()) else{return}
+            let seconds = multi.selected == .football ? 60 : 30
             while !Task.isCancelled {
-                do{try await Task.sleep(for:.seconds(60))}catch{return}
-                guard phase == .active,tab==0 || tab==2 else{continue}
-                await store.load()
+                do{try await Task.sleep(for:.seconds(seconds))}catch{return}
+                guard phase == .active,tab==0 else{return}
+                if multi.selected == .football {await store.load()}else{await multi.load(on:store.date)}
             }
         }
+
     }
 }
 struct EmptyPanel:View {
@@ -64,16 +71,28 @@ struct EmptyPanel:View {
 }
 struct SportPicker:View {
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var multi:MultiSportsStore
+    @EnvironmentObject private var store:MatchdayStore
     var body:some View {
         NavigationStack {
             List {
                 Section("Available now"){
-                    Button{dismiss()}label:{
-                        HStack{Label(SportKind.football.title,systemImage:SportKind.football.icon);Spacer();Image(systemName:"checkmark.circle.fill").foregroundStyle(Theme.accent)}
-                    }.foregroundStyle(Color.primary)
+                    ForEach(SportKind.allCases.filter{multi.enabled.contains($0)}){sport in
+                        Button{
+                            if multi.selected != sport {store.selectDate(Date());multi.select(sport)}
+                            dismiss()
+                        }label:{
+                            HStack{
+                                Label(sport.title,systemImage:sport.icon)
+                                Spacer()
+                                if sport != .football{Text(sport.leagueTitle).font(.caption).foregroundStyle(.secondary)}
+                                if multi.selected == sport{Image(systemName:"checkmark.circle.fill").foregroundStyle(Theme.accent)}
+                            }
+                        }.foregroundStyle(Color.primary).accessibilityIdentifier("choose-sport-"+sport.rawValue)
+                    }
                 }
                 Section {
-                    ForEach(SportKind.allCases.filter{!$0.available}){sport in
+                    ForEach(SportKind.allCases.filter{!multi.enabled.contains($0)}){sport in
                         HStack{Label(sport.title,systemImage:sport.icon);Spacer();Text("Planned").font(.caption).foregroundStyle(Theme.muted)}
                             .foregroundStyle(.secondary)
                     }
@@ -105,12 +124,14 @@ struct ScoreStatus:View {
 }
 struct DateRail:View {
     @EnvironmentObject private var store:MatchdayStore
+    var dayLimit=14
+    var leagueSchedule=false
     @State private var calendarOpen=false
     private var today:Date{MatchDate.calendar.startOfDay(for:Date())}
-    private var range:ClosedRange<Date>{MatchDate.shifted(today,-14)...MatchDate.shifted(today,14)}
+    private var range:ClosedRange<Date>{MatchDate.shifted(today,-dayLimit)...MatchDate.shifted(today,dayLimit)}
     private var selectedOffset:Int{MatchDate.calendar.dateComponents([.day],from:today,to:MatchDate.calendar.startOfDay(for:store.date)).day ?? 0}
     private var offsets:[Int]{
-        let start=max(-14,min(10,selectedOffset-2));return Array(start...start+4)
+        let start=max(-dayLimit,min(dayLimit-4,selectedOffset-2));return Array(start...start+4)
     }
     private func dayTitle(_ date:Date)->String{
         if MatchDate.key(date)==MatchDate.key(today){return "Today"}
@@ -121,11 +142,11 @@ struct DateRail:View {
     }
     var body:some View {
         HStack(spacing:2){
-            Button{store.selectDate(MatchDate.shifted(store.date,-1))}label:{Image(systemName:"chevron.left").frame(width:30,height:44)}
-                .accessibilityLabel("Previous match day").disabled(selectedOffset <= -14)
+            Button{store.selectDate(MatchDate.shifted(store.date,-1),limit:dayLimit)}label:{Image(systemName:"chevron.left").frame(width:30,height:44)}
+                .accessibilityLabel("Previous match day").disabled(selectedOffset <= -dayLimit)
             ForEach(offsets,id:\.self){offset in
                 let date=MatchDate.shifted(today,offset), selected=MatchDate.key(date)==MatchDate.key(store.date)
-                Button{store.selectDate(date)}label:{
+                Button{store.selectDate(date,limit:dayLimit)}label:{
                     VStack(spacing:4){
                         Text(dayTitle(date)).font(.caption2.weight(.medium))
                         Text(dayNumber(date)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
@@ -136,15 +157,15 @@ struct DateRail:View {
             }
             Button{calendarOpen=true}label:{Image(systemName:"calendar").frame(width:36,height:44)}
                 .accessibilityLabel("Choose match date")
-            Button{store.selectDate(MatchDate.shifted(store.date,1))}label:{Image(systemName:"chevron.right").frame(width:30,height:44)}
-                .accessibilityLabel("Next match day").disabled(selectedOffset >= 14)
+            Button{store.selectDate(MatchDate.shifted(store.date,1),limit:dayLimit)}label:{Image(systemName:"chevron.right").frame(width:30,height:44)}
+                .accessibilityLabel("Next match day").disabled(selectedOffset >= dayLimit)
         }.padding(6).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
             .sheet(isPresented:$calendarOpen){
                 NavigationStack{
                     VStack{
-                        DatePicker("Match date",selection:Binding(get:{store.date},set:{store.selectDate($0)}),in:range,displayedComponents:.date)
+                        DatePicker("Match date",selection:Binding(get:{store.date},set:{store.selectDate($0,limit:dayLimit)}),in:range,displayedComponents:.date)
                             .datePickerStyle(.graphical).environment(\.timeZone,MatchDate.calendar.timeZone).padding()
-                        Text("Match dates are shown in UTC. Kickoff times use your local time.").font(.footnote).foregroundStyle(.secondary).padding()
+                        Text(leagueSchedule ? "Games are grouped by the provider’s schedule date. Start times use your local time." : "Match dates are shown in UTC. Kickoff times use your local time.").font(.footnote).foregroundStyle(.secondary).padding()
                         Spacer()
                     }.navigationTitle("Choose date").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){calendarOpen=false}}}
                 }.presentationDetents([.medium,.large])
@@ -204,6 +225,116 @@ struct ScoresView: View {
         .searchable(text:$store.search,prompt:"Search clubs or leagues")
         .navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}
         .refreshable{await store.load()}
+    }
+}
+struct MultiScoresView:View {
+    @EnvironmentObject private var store:MatchdayStore
+    @EnvironmentObject private var multi:MultiSportsStore
+    @State private var sportsOpen=false
+    var body:some View{
+        ScrollView {
+            LazyVStack(alignment:.leading,spacing:12){
+                HStack(spacing:6){
+                    Circle().fill(multi.stale ? Color.secondary:Theme.accent).frame(width:7,height:7)
+                    Text(multi.stale ? "Cached scores • may be outdated" : multi.updatedAt == nil ? "Connecting to scores" : "Best-effort live scores").font(.caption.weight(.medium))
+                    Spacer()
+                    if let at=multi.updatedAt{Text(at,style:.relative).font(.caption2).accessibilityLabel("Last updated")}
+                }.foregroundStyle(Theme.muted)
+                DateRail(dayLimit:366,leagueSchedule:true)
+                Picker("Game status",selection:$multi.filter){ForEach(SportGameFilter.allCases){Text($0.rawValue).tag($0)}}.pickerStyle(.segmented)
+                HStack{
+                    Text("\(multi.visible.count) games").font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Text("Provider updates may lag").font(.caption2).foregroundStyle(.secondary)
+                    Button{Task{await multi.load(on:store.date)}}label:{Image(systemName:"arrow.clockwise").frame(width:36,height:36)}.accessibilityLabel("Refresh games")
+                }
+                if multi.loading&&multi.games.isEmpty{ProgressView("Loading games…").frame(maxWidth:.infinity).padding(36)}
+                if let error=multi.error {
+                    VStack(alignment:.leading,spacing:8){Label(error,systemImage:"wifi.exclamationmark").font(.subheadline);Button("Try again"){Task{await multi.load(on:store.date)}}.buttonStyle(.bordered)}
+                        .frame(maxWidth:.infinity,alignment:.leading).padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                }
+                if multi.visible.isEmpty && !multi.loading && multi.error==nil{
+                    EmptyPanel(icon:multi.selected.icon,title:"No games to show",detail:"Try another date or filter. Some leagues have off-season breaks.")
+                }
+                if !multi.visible.isEmpty{
+                    VStack(spacing:0){
+                        HStack{Image(systemName:multi.selected.icon).foregroundStyle(Theme.accent);Text(multi.selected.leagueTitle).font(.headline);Spacer();Text("UNITED STATES").font(.caption2).foregroundStyle(.secondary)}.padding(12)
+                        Divider()
+                        ForEach(multi.visible){game in
+                            HStack(spacing:0){
+                                NavigationLink(value:game){SportGameRow(game:game)}.buttonStyle(.plain).accessibilityIdentifier("sport-game-"+game.id)
+                                Button{multi.toggleSaved(game)}label:{Image(systemName:multi.isSaved(game) ? "star.fill":"star").frame(width:44,height:58)}
+                                    .buttonStyle(.plain).foregroundStyle(multi.isSaved(game) ? Theme.accent : Color.secondary)
+                                    .accessibilityLabel((multi.isSaved(game) ? "Unsave ":"Save ")+game.home.name+" versus "+game.away.name)
+                            }
+                            if game.id != multi.visible.last?.id{Divider().padding(.leading,12)}
+                        }
+                    }.background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                }
+                Text("Sports data: BALLDONTLIE. Best-effort updates; not an official league feed.").font(.caption2).foregroundStyle(.secondary)
+            }.padding(.horizontal,14).padding(.vertical,10)
+        }.background(Theme.dark.ignoresSafeArea())
+            .navigationTitle(multi.selected.leagueTitle).navigationBarTitleDisplayMode(.inline)
+            .toolbar{
+                ToolbarItem(placement:.topBarLeading){Button{sportsOpen=true}label:{Label(multi.selected.title,systemImage:multi.selected.icon)}.accessibilityLabel("Choose sport")}
+                ToolbarItem(placement:.topBarTrailing){Button("Today"){store.selectDate(Date(),limit:366)}}
+            }
+            .sheet(isPresented:$sportsOpen){SportPicker()}
+            .searchable(text:$multi.search,prompt:"Search teams")
+            .navigationDestination(for:SportGame.self){SportGameDetail(game:$0)}
+            .refreshable{await multi.load(on:store.date)}
+    }
+}
+struct SportGameRow:View {
+    let game:SportGame
+    var body:some View{
+        HStack(spacing:10){
+            VStack(spacing:4){
+                if game.isScheduled{Text(game.startsAt,format:.dateTime.hour().minute()).font(.caption.weight(.semibold)).monospacedDigit()}
+                Text(game.statusLabel).font(.caption2.weight(.semibold)).foregroundStyle(game.isInPlay ? Theme.accent:Theme.muted)
+                    .lineLimit(2).minimumScaleFactor(0.75)
+            }.frame(width:58)
+            Rectangle().fill(Color.secondary.opacity(0.18)).frame(width:1,height:44)
+            VStack(spacing:6){teamRow(game.home,game.homeScore);teamRow(game.away,game.awayScore)}
+        }.padding(.vertical,9).padding(.horizontal,10).frame(minHeight:72)
+            .contentShape(Rectangle()).accessibilityElement(children:.combine)
+    }
+    private func teamRow(_ team:SportParticipant,_ score:Int?)->some View {
+        HStack(spacing:8){
+            Text(team.initials).font(.system(size:8,weight:.bold,design:.rounded)).foregroundStyle(Theme.accent).frame(width:24,height:24).background(Theme.accent.opacity(0.12),in:RoundedRectangle(cornerRadius:6)).accessibilityHidden(true)
+            Text(team.name).font(.subheadline.weight(.medium)).lineLimit(2)
+            Spacer(minLength:6)
+            if let score{Text(String(score)).font(.body.monospacedDigit().weight(.semibold)).foregroundStyle(game.isInPlay ? Theme.accent:Color.primary)}
+        }
+    }
+}
+struct SportGameDetail:View {
+    @EnvironmentObject private var multi:MultiSportsStore
+    let game:SportGame
+    var current:SportGame{multi.games.first(where:{$0.id==game.id}) ?? multi.saved[game.id] ?? game}
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:16){
+                VStack(spacing:12){
+                    Text(current.league).font(.headline)
+                    HStack(alignment:.center,spacing:8){
+                        VStack{Text(current.home.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                        VStack{
+                            if let h=current.homeScore,let a=current.awayScore{Text("\(h) : \(a)").font(.title.monospacedDigit().bold())}
+                            else{Text(current.startsAt,format:.dateTime.hour().minute()).font(.title3.monospacedDigit().bold())}
+                            Text(current.statusLabel).font(.caption).foregroundStyle(.secondary)
+                        }
+                        VStack{Text(current.away.initials).font(.title3.bold()).foregroundStyle(Theme.accent);Text(current.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+                    }
+                    Button{multi.toggleSaved(current)}label:{Label(multi.isSaved(current) ? "Game saved":"Save game",systemImage:multi.isSaved(current) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.bordered)
+                }.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:16))
+                Text("Game information").font(.headline)
+                Label(current.startsAt.formatted(date:.abbreviated,time:.shortened),systemImage:"calendar")
+                if let venue=current.venue{Label(venue,systemImage:"mappin")}
+                Text(multi.games.contains(where:{$0.id==current.id}) && !multi.stale ? "Best-effort score updates; provider data can lag." : "Saved or cached snapshot • scores may be outdated.").font(.footnote).foregroundStyle(.secondary)
+                Text("Additional statistics and push alerts are not enabled for this feed.").font(.caption).foregroundStyle(.secondary)
+            }.padding()
+        }.background(Theme.dark.ignoresSafeArea()).navigationTitle("Game details").navigationBarTitleDisplayMode(.inline)
     }
 }
 struct CompetitionSection:View {
@@ -329,7 +460,7 @@ struct StandingsView:View {
         ScrollView{LazyVStack(alignment:.leading,spacing:10){
             HStack{
                 VStack(alignment:.leading,spacing:3){
-                    Text("LEAGUE STANDINGS").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.accent)
+                    Text("FOOTBALL STANDINGS").font(.caption.weight(.semibold)).tracking(1.2).foregroundStyle(Theme.accent)
                     Picker("League",selection:$league){ForEach(LeagueOption.supported){Text($0.title).tag($0.id)}}.pickerStyle(.menu)
                 }
                 Spacer()
@@ -350,10 +481,21 @@ struct StandingsView:View {
 }
 struct FavoritesView:View{
     @EnvironmentObject private var store:MatchdayStore
+    @EnvironmentObject private var multi:MultiSportsStore
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            if store.favorites.isEmpty && store.pinnedCompetitions.isEmpty && store.savedMatches.isEmpty{EmptyPanel(icon:"star",title:"Make matchday yours",detail:"Save a match, pin a league, or follow your favorite clubs.")}
+            if store.favorites.isEmpty && store.pinnedCompetitions.isEmpty && store.savedMatches.isEmpty && multi.saved.isEmpty{EmptyPanel(icon:"star",title:"Make matchday yours",detail:"Save a match, pin a league, or follow your favorite clubs.")}
             else{
+                if !multi.saved.isEmpty{
+                    Text("Saved sports games").font(.headline)
+                    Text("Saved scores may be older than the current feed.").font(.caption).foregroundStyle(.secondary)
+                    ForEach(multi.saved.values.sorted{$0.startsAt<$1.startsAt}){g in
+                        HStack{
+                            NavigationLink(value:g){SportGameRow(game:g)}.buttonStyle(.plain)
+                            Button{multi.toggleSaved(g)}label:{Image(systemName:"star.fill").padding(8)}.accessibilityLabel("Unsave game")
+                        }.background(Theme.panel,in:RoundedRectangle(cornerRadius:12))
+                    }
+                }
                 if !store.pinnedCompetitions.isEmpty {
                     Text("Pinned leagues").font(.headline)
                     ForEach(store.pinnedCompetitions.keys.sorted(),id:\.self){code in
@@ -375,7 +517,7 @@ struct FavoritesView:View{
                 if store.followedMatches.isEmpty{Text("No matches for your follows on this day.").foregroundStyle(Theme.muted)}
                 ForEach(store.followedMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
             }
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Following").navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Following").navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}.navigationDestination(for:SportGame.self){SportGameDetail(game:$0)}
     }
 }
 struct SettingsView:View {
@@ -394,9 +536,10 @@ struct SettingsView:View {
                 Button("Open notification settings"){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}
             }
             Section("Data and privacy"){
-                Text("Club favorites, pinned competitions and saved matches are stored on your device. If you opt into live alerts, your device token and followed club IDs are stored on the alert server. Turning alerts off removes that subscription.")
-                Text("Scores may be delayed depending on the data plan.")
+                Text("Club favorites, pinned competitions and saved matches and sports games are stored on your device. If you opt into live alerts, your device token and followed club IDs are stored on the alert server. Turning alerts off removes that subscription.")
+                Text("Football scores are delayed on the current plan. NBA, NFL and MLB use best-effort updates when available; no real-time push alerts for these leagues.")
                 Link("Football data provided by the Football-Data.org API",destination:URL(string:"https://www.football-data.org")!)
+                Link("Other sports data: BALLDONTLIE",destination:URL(string:"https://www.balldontlie.io")!)
                 if let url=URL(string:Bundle.main.object(forInfoDictionaryKey:"FOOTBALL_PRIVACY_URL") as? String ?? ""),url.scheme=="https"{Link("Privacy policy",destination:url)}
             }
             Section("About"){Text("Football Leagues");Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.0"));Link("Support and feedback",destination:URL(string:"https://github.com/toto1949/Football-Leagues/issues")!)}

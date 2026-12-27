@@ -1,7 +1,9 @@
 import http from 'node:http';
 import {Provider,validDate} from './football.mjs';
 import {PushStore,apnsSender} from './push.mjs';
+import {MultiSportsProvider} from './multi-sports.mjs';
 const provider=new Provider({token:process.env.FOOTBALL_DATA_TOKEN,mode:process.env.DATA_MODE,ttlMs:60000});
+const multi=new MultiSportsProvider({token:process.env.BDL_API_KEY,enabled:(process.env.BDL_ENABLED_SPORTS??'').split(',')});
 const sender=apnsSender();const pushes=Boolean(sender&&provider.token&&provider.mode==='live');
 const db=pushes?new PushStore(process.env.PUSH_DB_PATH??'push.sqlite'):null;
 const buckets=new Map();
@@ -12,6 +14,8 @@ const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://gateway'); const ip=req.socket.remoteAddress||'unknown',now=Date.now();
  const b=buckets.get(ip);if(b&&now<b.until){if(++b.count>180)return json(res,429,{error:'Too many requests'});} else {if(buckets.size>5000)buckets.clear();buckets.set(ip,{until:now+60000,count:1});}
  if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,configured:!!provider.token,dataMode:provider.mode,pushEnabled:pushes});
+ if(req.method==='GET'&&url.pathname==='/v2/sports')return json(res,200,multi.capabilities());
+ if(req.method==='GET'&&/^\/v2\/sports\/[A-Za-z]+\/games$/.test(url.pathname))return json(res,200,await multi.games(url.pathname.split('/')[3],url.searchParams.get('date')));
  if(req.method==='GET'&&url.pathname==='/v1/matches')return json(res,200,await provider.matches(url.searchParams.get('date')));
  if(req.method==='GET'&&/^\/v1\/standings\/[A-Z0-9]+$/.test(url.pathname))return json(res,200,await provider.standings(url.pathname.split('/').pop()));
  if(req.method==='PUT'&&url.pathname==='/v1/device'){if(!db)return json(res,503,{error:'Live alerts not configured'});let p=await readJSON(req),secret=req.headers.authorization?.replace(/^Bearer /,'');if(!allowedID(p.id)||!allowedSecret(secret)||typeof p.token!=='string'||!/^[a-f0-9]{32,256}$/.test(p.token)||!Array.isArray(p.teams)||p.teams.length>50||p.teams.some(x=>!Number.isSafeInteger(x)||x<=0))return json(res,400,{error:'Invalid subscription'});let ok=db.register(p.id,secret,p.token,[...new Set(p.teams)]);return json(res,ok?200:403,{ok});}

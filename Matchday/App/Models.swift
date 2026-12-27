@@ -1,7 +1,7 @@
 import Foundation
 
 /// Only football has an authorized provider now. Other sports are reserved for future adapters.
-enum SportKind: String, CaseIterable, Identifiable {
+enum SportKind: String, CaseIterable, Identifiable, Codable {
     case football, basketball, tennis, baseball, iceHockey, americanFootball
     var id: String { rawValue }
     var title: String {
@@ -25,6 +25,14 @@ enum SportKind: String, CaseIterable, Identifiable {
         }
     }
     var available: Bool { self == .football }
+    var leagueTitle: String {
+        switch self {
+        case .basketball: "NBA"
+        case .americanFootball: "NFL"
+        case .baseball: "MLB"
+        default: title
+        }
+    }
 }
 
 struct FootballTeam: Codable, Hashable, Identifiable {
@@ -151,5 +159,59 @@ enum MatchDate {
     }
     static func shifted(_ date: Date, _ days: Int) -> Date {
         calendar.date(byAdding: .day, value: days, to: date) ?? date
+    }
+}
+
+struct SportCapabilities: Codable {
+    let sports:[SportKind]
+    let mode:String
+    let refreshSeconds:Int
+    let provider:String
+}
+struct SportParticipant: Codable, Hashable, Identifiable {
+    let id:String
+    let name:String
+    let code:String
+    var initials:String {code.isEmpty ? String(name.prefix(3)).uppercased():code}
+}
+struct SportGame: Codable, Hashable, Identifiable {
+    let id:String
+    let sport:SportKind
+    let league:String
+    let startsAt:Date
+    let scheduleDate:String
+    let status:String
+    let detail:String?
+    let home:SportParticipant
+    let away:SportParticipant
+    let homeScore:Int?
+    let awayScore:Int?
+    let venue:String?
+    var isInPlay:Bool {status=="in_progress"}
+    var isFinal:Bool {status=="final"}
+    var isScheduled:Bool {status=="scheduled"}
+    var statusLabel:String {
+        switch status {
+        case "in_progress": detail ?? "In play"
+        case "final": "Final"
+        case "scheduled": "Upcoming"
+        case "unknown": "Status unavailable"
+        default: status.replacingOccurrences(of:"_",with:" ").capitalized
+        }
+    }
+}
+struct SportGamesEnvelope:Codable {
+    let games:[SportGame]
+    let updatedAt:Date
+    let dataMode:String
+    let stale:Bool
+    let refreshSeconds:Int
+    let provider:String
+}
+enum SportGameFilter:String,CaseIterable,Identifiable {
+    case all="All",inPlay="In play",upcoming="Upcoming",finished="Finished"
+    var id:String{rawValue}
+    func includes(_ game:SportGame)->Bool {
+        switch self {case .all:true;case .inPlay:game.isInPlay;case .upcoming:game.isScheduled;case .finished:game.isFinal}
     }
 }

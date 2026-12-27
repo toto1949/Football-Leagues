@@ -1,6 +1,6 @@
 # Football Leagues privacy policy (release candidate)
 
-Football Leagues displays football fixtures, delayed scores and tables. Football data provided by the Football-Data.org API. This policy describes the current delayed-data release candidate, subject to final review before App Store submission.
+Football Leagues displays football fixtures, delayed scores and tables, and NBA, NFL and MLB scores where the additional data provider is enabled. Football data provided by the Football-Data.org API. This policy describes the current delayed-data release candidate, subject to final review before App Store submission.
 
 ## Data on your device
 
@@ -8,7 +8,7 @@ Your selected favorite clubs, pinned competitions, saved match snapshots, appear
 
 ## Network requests
 
-The app contacts our HTTPS football gateway to retrieve match dates and league tables; no account, location permission, contact access, advertising identifiers or in-app analytics are required. Network infrastructure may process IP addresses, request metadata and timestamps for security and operation. The gateway retrieves football data from Football-Data.org using a server-side credential; it does not send your personal profile or favorite clubs to that provider.
+The app contacts our HTTPS sports gateway to retrieve dates, game scores and football league tables; no account, location permission, contact access, advertising identifiers or in-app analytics are required. Network infrastructure may process IP addresses, request metadata and timestamps for security and operation. The gateway retrieves football data from Football-Data.org and other game scores from BALLDONTLIE using server-side credentials; it does not send your personal profile or favorites to these providers.
 
 ## Notifications
 

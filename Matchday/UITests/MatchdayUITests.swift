@@ -74,4 +74,31 @@ final class MatchdayUITests: XCTestCase {
         let shot=XCTAttachment(screenshot:app.screenshot())
         shot.name="Pinned leagues and saved matches";shot.lifetime = .keepAlways;add(shot)
     }
+    func testRealBasketballAndFootballFeeds() {
+        let app=XCUIApplication()
+        app.launchArguments=[]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        app.buttons["Choose sport"].tap()
+        let basketball=app.buttons["choose-sport-basketball"]
+        XCTAssertTrue(basketball.waitForExistence(timeout:30))
+        basketball.tap()
+        XCTAssertTrue(app.staticTexts["Best-effort live scores"].waitForExistence(timeout:110))
+        XCTAssertTrue(app.navigationBars["NBA"].exists)
+        let nba=XCTAttachment(screenshot:app.screenshot());nba.name="Verified real NBA score feed";nba.lifetime = .keepAlways;add(nba)
+        app.buttons["Choose sport"].tap()
+        let nfl=app.buttons["choose-sport-americanFootball"]
+        XCTAssertTrue(nfl.waitForExistence(timeout:20));nfl.tap()
+        XCTAssertTrue(app.staticTexts["Best-effort live scores"].waitForExistence(timeout:110))
+        XCTAssertTrue(app.navigationBars["NFL"].exists)
+        let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Verified real NFL score feed";shot.lifetime = .keepAlways;add(shot)
+        app.buttons["Choose sport"].tap()
+        let mlb=app.buttons["choose-sport-baseball"]
+        XCTAssertTrue(mlb.waitForExistence(timeout:20));mlb.tap()
+        XCTAssertTrue(app.staticTexts["Best-effort live scores"].waitForExistence(timeout:110))
+        XCTAssertTrue(app.navigationBars["MLB"].exists)
+        app.buttons["Choose sport"].tap()
+        app.buttons["choose-sport-football"].tap()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+    }
 }

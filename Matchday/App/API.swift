@@ -55,6 +55,10 @@ struct FootballAPI: FootballScheduleProviding {
     func matches(on date: Date) async throws -> MatchEnvelope { try await request("v1/matches",query:[URLQueryItem(name:"date",value:MatchDate.key(date))]) }
     func standings(_ code: String) async throws -> StandingsEnvelope { try await request("v1/standings/"+code) }
     func health() async throws -> GatewayHealth { try await request("health") }
+    func supportedSports() async throws -> SportCapabilities { try await request("v2/sports") }
+    func sportGames(_ sport:SportKind,on date:Date) async throws -> SportGamesEnvelope {
+        try await request("v2/sports/"+sport.rawValue+"/games",query:[.init(name:"date",value:MatchDate.key(date))])
+    }
 }
 struct MatchCache {
     private let folder: URL

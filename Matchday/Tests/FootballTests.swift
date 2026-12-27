@@ -41,4 +41,13 @@ final class FootballTests:XCTestCase {
     func testUnknownStatusIsNotTreatedAsLive(){
         XCTAssertFalse(MatchFilter.live.includes(.init(id:1,utcDate:Date(),status:"POSTPONED",competition:.init(code:"PL",name:"League"),home:.init(id:1,name:"A",code:"A"),away:.init(id:2,name:"B",code:"B"),homeScore:nil,awayScore:nil)))
     }
+    func testSportGameDecodingPreservesUnknownPregameScores(){
+        let raw="""
+        {"games":[{"id":"basketball:1","sport":"basketball","league":"NBA","startsAt":"2026-12-27T19:00:00Z","scheduleDate":"2026-12-27","status":"scheduled","detail":null,"home":{"id":"basketball:7","name":"Example home","code":"H"},"away":{"id":"basketball:8","name":"Example away","code":"A"},"homeScore":null,"awayScore":null,"venue":null}],"updatedAt":"2026-12-27T18:00:00.000Z","dataMode":"bestEffort","stale":false,"refreshSeconds":30,"provider":"BALLDONTLIE"}
+        """
+        let result=try? FootballAPI.decoder.decode(SportGamesEnvelope.self,from:Data(raw.utf8))
+        XCTAssertEqual(result?.games.first?.sport,.basketball)
+        XCTAssertNil(result?.games.first?.homeScore)
+        XCTAssertEqual(result?.games.first?.statusLabel,"Upcoming")
+    }
 }

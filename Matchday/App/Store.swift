@@ -51,11 +51,11 @@ import Combine
                 return ap != bp ? ap : a.competition.name < b.competition.name
             }
     }
-    func selectDate(_ value:Date) {
+    func selectDate(_ value:Date,limit:Int=14) {
         let c=MatchDate.calendar
         let day=c.startOfDay(for:value), today=c.startOfDay(for:Date())
         let offset=c.dateComponents([.day],from:today,to:day).day ?? 0
-        guard abs(offset)<=14 else{return}
+        guard abs(offset)<=limit else{return}
         date=day
     }
     func isPinned(_ competition:FootballCompetition)->Bool { pinnedCompetitions[competition.code] != nil }
@@ -111,4 +111,77 @@ import Combine
         catch{guard !Task.isCancelled,standingsID==id else{return};standingsError=error.localizedDescription}
         if standingsID==id{standingsLoading=false}
     }
+}
+
+@MainActor final class MultiSportsStore:ObservableObject {
+    @Published private(set) var enabled:Set<SportKind>=[.football]
+    @Published private(set) var selected:SportKind = .football
+    @Published private(set) var games:[SportGame]=[]
+    @Published private(set) var saved:[String:SportGame]=[:]
+    @Published private(set) var updatedAt:Date?
+    @Published private(set) var stale=false
+    @Published private(set) var loading=false
+    @Published private(set) var error:String?
+    @Published var search=""
+    @Published var filter=SportGameFilter.all
+    private let api=FootballAPI()
+    private let defaults:UserDefaults
+    private var generation=UUID()
+    private var currentKey=""
+    init(){
+        #if DEBUG
+        defaults=DemoFixtures.enabled ? (UserDefaults(suiteName:"Matchday.DebugDemo") ?? .standard):.standard
+        #else
+        defaults = .standard
+        #endif
+        if let d=defaults.data(forKey:"otherSportSavedGames"),let v=try? JSONDecoder().decode([String:SportGame].self,from:d){saved=v}
+    }
+    var visible:[SportGame]{
+        let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
+        return games.filter{filter.includes($0) && (q.isEmpty||("\($0.home.name) \($0.away.name)").localizedCaseInsensitiveContains(q))}
+    }
+    func refreshCapabilities() async {
+        #if DEBUG
+        if DemoFixtures.enabled{return}
+        #endif
+        do {
+            let response=try await api.supportedSports()
+            // The gateway keeps disabled/unsupported feeds out of this set.
+            enabled=Set(response.sports).union([.football])
+            if !enabled.contains(selected){select(.football)}
+        }catch{} // keep football working even if the multi-sport service is unavailable
+    }
+    func select(_ sport:SportKind){
+        guard enabled.contains(sport) else{return}
+        generation=UUID();selected=sport;games=[];updatedAt=nil;error=nil;stale=false;loading=false;currentKey="";search="";filter = .all
+    }
+    func load(on date:Date) async {
+        let sport=selected
+        guard sport != .football else{return}
+        let key=sport.rawValue+":"+MatchDate.key(date)
+        if loading && key==currentKey{return}
+        if key != currentKey {games=[];updatedAt=nil;stale=false}
+        currentKey=key;let id=UUID();generation=id;loading=true;error=nil
+        defer{if generation==id{loading=false}}
+        do{
+            let response=try await api.sportGames(sport,on:date)
+            guard generation==id,!Task.isCancelled else{return}
+            games=response.games.sorted{$0.startsAt<$1.startsAt};updatedAt=response.updatedAt;stale=response.stale
+            if !response.stale {
+                var changed=false
+                for g in games where saved[g.id] != nil && saved[g.id] != g {saved[g.id]=g;changed=true}
+                if changed{persist()}
+            }
+        }catch{
+            guard generation==id,!Task.isCancelled else{return}
+            stale=updatedAt != nil;self.error=error.localizedDescription
+        }
+    }
+    func isSaved(_ game:SportGame)->Bool{saved[game.id] != nil}
+    func toggleSaved(_ game:SportGame){
+        if isSaved(game){saved.removeValue(forKey:game.id)}
+        else if saved.count<100 {saved[game.id]=game}
+        persist()
+    }
+    private func persist(){if let d=try? JSONEncoder().encode(saved){defaults.set(d,forKey:"otherSportSavedGames")}}
 }
