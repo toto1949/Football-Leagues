@@ -122,6 +122,11 @@ final class MatchdayUITests: XCTestCase {
         let statsShot=XCTAttachment(screenshot:app.screenshot());statsShot.name="Actual soccer match statistics";statsShot.lifetime = .keepAlways;add(statsShot)
         app.buttons["Players"].tap()
         XCTAssertTrue(app.buttons["Lineups"].exists)
+        let player=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "player-profile-")).firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout:10));player.tap()
+        XCTAssertTrue(app.navigationBars["Player profile"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.staticTexts["Match statistics"].exists)
+        let playerShot=XCTAttachment(screenshot:app.screenshot());playerShot.name="Verified soccer player profile";playerShot.lifetime = .keepAlways;add(playerShot)
     }
     func testVerifiedFootballLiveSnapshot() throws {
         let app=XCUIApplication()
@@ -145,6 +150,8 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(club.waitForExistence(timeout:10));club.tap()
         XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["club-profile-follow"].exists)
+        XCTAssertTrue(app.staticTexts["Country"].waitForExistence(timeout:45))
+        let clubShot=XCTAttachment(screenshot:app.screenshot());clubShot.name="Verified soccer club profile";clubShot.lifetime = .keepAlways;add(clubShot)
         app.navigationBars["Team profile"].buttons.firstMatch.tap()
         app.buttons["Choose sport"].tap()
         XCTAssertTrue(app.buttons["choose-sport-basketball"].waitForExistence(timeout:25))
@@ -153,18 +160,21 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Standings unavailable"].exists)
         XCTAssertFalse(app.staticTexts["PTS"].exists)
         let teams=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "directory-team-basketball:"))
-        if teams.firstMatch.waitForExistence(timeout:40){
-            teams.firstMatch.tap()
-            XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
-            XCTAssertTrue(app.buttons["sports-profile-follow"].exists)
-            let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Real NBA team profile";shot.lifetime = .keepAlways;add(shot)
-        }
+        XCTAssertTrue(teams.firstMatch.waitForExistence(timeout:45))
+        let compShot=XCTAttachment(screenshot:app.screenshot());compShot.name="Sport-synchronized NBA competition profile";compShot.lifetime = .keepAlways;add(compShot)
+        if !teams.firstMatch.isHittable{app.swipeUp()}
+        teams.firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
+        XCTAssertTrue(app.buttons["sports-profile-follow"].exists)
+        XCTAssertTrue(app.staticTexts["Conference / league"].waitForExistence(timeout:10))
+        let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Real NBA team profile";shot.lifetime = .keepAlways;add(shot)
         app.tabBars.buttons["Following"].tap()
         XCTAssertTrue(app.staticTexts["NBA following"].waitForExistence(timeout:15))
         XCTAssertFalse(app.staticTexts["Your clubs"].exists)
         app.tabBars.buttons["Profile"].tap()
         XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout:10))
         XCTAssertTrue(app.staticTexts["Basketball"].firstMatch.exists)
+        let profileShot=XCTAttachment(screenshot:app.screenshot());profileShot.name="Sport-synchronized user profile";profileShot.lifetime = .keepAlways;add(profileShot)
         app.buttons["Choose sport"].tap()
         app.buttons["choose-sport-football"].tap()
         app.tabBars.buttons["Tables"].tap()

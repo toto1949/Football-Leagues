@@ -954,20 +954,30 @@ struct SportCompetitionProfileView:View {
     let sport:SportKind
     var root=false
     @State private var query=""
+    @State private var includeArchive=false
     private var directory:SportTeamDirectory?{multi.directories[sport]}
-    private var teams:[SportTeamProfile] {
+    private var hasArchive:Bool{sport == .basketball && directory?.teams.contains(where:{$0.conference==nil||$0.division==nil})==true}
+    private var displayedTeams:[SportTeamProfile]{
         let all=directory?.teams ?? []
-        return all.filter{query.isEmpty||$0.name.localizedCaseInsensitiveContains(query)}.sorted{$0.name<$1.name}
+        if sport == .basketball && !includeArchive{return all.filter{$0.conference != nil && $0.division != nil}}
+        return all
+    }
+    private var teams:[SportTeamProfile] {
+        displayedTeams.filter{query.isEmpty||$0.name.localizedCaseInsensitiveContains(query)}.sorted{$0.name<$1.name}
     }
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
             ProfileHeader(name:sport.leagueTitle,subtitle:sport.title+" · United States",icon:sport.icon)
             Button{multi.togglePin(sport)}label:{Label(multi.pinnedSports.contains(sport) ? "Competition pinned":"Pin competition",systemImage:multi.pinnedSports.contains(sport) ? "pin.fill":"pin").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
             if root{EmptyPanel(icon:"list.number",title:"Standings unavailable",detail:"The current BALLDONTLIE free plan provides games and team directories, not official "+sport.leagueTitle+" standings.")}
-            HStack{Text(sport.leagueTitle+" teams").font(.headline);Spacer();if let directory{Text(String(directory.teams.count)).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)}}
+            HStack{Text(sport.leagueTitle+" teams").font(.headline);Spacer();if directory != nil{Text(String(displayedTeams.count)).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)}}
             if multi.directoryLoading.contains(sport)&&directory==nil{ProgressView("Loading teams…").frame(maxWidth:.infinity).padding()}
             if let error=multi.directoryErrors[sport]{Text(error).font(.footnote).foregroundStyle(.secondary);Button("Retry team directory"){Task{await multi.loadDirectory(sport,force:true)}}}
             if let directory, directory.stale{Text("Cached team directory").font(.caption).foregroundStyle(.secondary)}
+            if hasArchive{
+                Toggle("Include historical franchises",isOn:$includeArchive).font(.caption).tint(Theme.accent)
+                if !includeArchive{Text("Showing teams with a current conference and division.").font(.caption2).foregroundStyle(.secondary)}
+            }
             if directory != nil{TextField("Search "+sport.leagueTitle+" teams",text:$query).textFieldStyle(.roundedBorder)}
             ForEach(teams){team in
                 NavigationLink{SportTeamProfileView(team:team.participant,sport:sport)}label:{
