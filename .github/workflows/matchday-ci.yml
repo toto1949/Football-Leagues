@@ -34,6 +34,7 @@ jobs:
       - name: Build and test
         run: xcodebuild test -project Matchday/Matchday.xcodeproj -scheme FootballLeagues -destination "platform=iOS Simulator,id=$SIM_DEVICE" -resultBundlePath MatchdayTests.xcresult CODE_SIGNING_ALLOWED=NO
       - name: Verify release compilation
+        if: ${{ !cancelled() }}
         run: xcodebuild build -project Matchday/Matchday.xcodeproj -scheme FootballLeagues -configuration Release -destination "generic/platform=iOS Simulator" CODE_SIGNING_ALLOWED=NO
       - name: Save test result and simulator screenshots
         if: always()

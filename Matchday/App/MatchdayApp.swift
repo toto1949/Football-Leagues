@@ -79,7 +79,7 @@ struct ScoresView: View {
                         .frame(maxWidth:.infinity,alignment:.leading).padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:14))
                 }
                 if store.visibleMatches.isEmpty && !store.loading && store.error==nil {EmptyPanel(icon:"sportscourt",title:"No matches to show",detail:"Try another day, league or match status.")}
-                ForEach(store.visibleMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain)}
+                ForEach(store.visibleMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain).accessibilityIdentifier("match-\(m.id)")}
                 Text("Football data provided by the Football-Data.org API").font(.caption).foregroundStyle(Theme.muted)
             }.padding()
         }.background(Theme.dark.ignoresSafeArea())
@@ -133,7 +133,7 @@ struct MatchDetail:View {
             Text(current.utcDate,format:.dateTime.weekday(.wide).month().day().hour().minute()).foregroundStyle(Theme.muted)
             Text("Follow clubs").font(.headline)
             ForEach([current.home,current.away]){team in
-                Button{store.toggle(team)}label:{HStack{ClubBadge(team:team);Text(team.name);Spacer();Image(systemName:store.favoriteIDs.contains(team.id) ? "star.fill":"star").foregroundStyle(Theme.accent)}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:14))}.buttonStyle(.plain).accessibilityLabel((store.favoriteIDs.contains(team.id) ? "Unfollow ":"Follow ")+team.name)
+                Button{store.toggle(team)}label:{HStack{ClubBadge(team:team);Text(team.name);Spacer();Image(systemName:store.favoriteIDs.contains(team.id) ? "star.fill":"star").foregroundStyle(Theme.accent)}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:14))}.buttonStyle(.plain).accessibilityIdentifier("follow-\(team.id)").accessibilityLabel((store.favoriteIDs.contains(team.id) ? "Unfollow ":"Follow ")+team.name)
             }
             if current.isUpcoming && !store.stale && store.dataMode != "demo" {
                 Button{if reminder{alerts.cancelKickoff(current);reminder=false;message="Reminder canceled"}else{Task{let result=await alerts.scheduleKickoff(current);message=result;reminder=result=="Reminder set"}}}label:{Label(reminder ? "Cancel kickoff reminder":"Remind me 10 minutes before",systemImage:reminder ? "bell.slash":"bell").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).foregroundStyle(.black)
