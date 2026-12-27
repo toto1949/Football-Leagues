@@ -130,7 +130,7 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(stats.waitForExistence(timeout:10))
         let playerShot=XCTAttachment(screenshot:app.screenshot());playerShot.name="Verified soccer player profile";playerShot.lifetime = .keepAlways;add(playerShot)
     }
-    func testVerifiedFootballLiveSnapshot() throws {
+    @MainActor func testVerifiedFootballLiveSnapshot() async throws {
         let app=XCUIApplication()
         app.launchArguments=[]
         app.launch()
@@ -138,7 +138,21 @@ final class MatchdayUITests: XCTestCase {
         let match=app.descendants(matching:.any)["match-560704"].firstMatch
         guard match.waitForExistence(timeout:8),match.label.localizedCaseInsensitiveContains("IN PLAY") else{throw XCTSkip("Verified live fixture is not in progress")}
         match.tap()
-        XCTAssertTrue(app.staticTexts["Live snapshot • PitchAPI"].waitForExistence(timeout:35))
+        if !app.staticTexts["Live snapshot • PitchAPI"].waitForExistence(timeout:35) {
+            // Verify the upstream independently: a delayed scoreboard can say in-play
+            // after the actual live snapshot is stale or the game has ended.
+            let url=URL(string:"https://football-leagues-gateway-toto1949.onrender.com/v2/football/560704/details?date=2026-12-27")!
+            let (data,response)=try await URLSession.shared.data(from:url)
+            let http=try XCTUnwrap(response as? HTTPURLResponse)
+            XCTAssertEqual(http.statusCode,200)
+            let payload=try XCTUnwrap(JSONSerialization.jsonObject(with:data) as? [String:Any])
+            if payload["live"] as? Bool == false || payload["stale"] as? Bool == true {
+                XCTAssertTrue(app.staticTexts["Delayed scores"].exists,"Do not mislabel stale data as live")
+                throw XCTSkip("Provider independently confirmed stale or ended live snapshot; safe delayed fallback shown")
+            }
+            XCTFail("Fresh provider snapshot was not displayed")
+            return
+        }
         let liveShot=XCTAttachment(screenshot:app.screenshot());liveShot.name="Verified PitchAPI live soccer snapshot";liveShot.lifetime = .keepAlways;add(liveShot)
     }
     func testProfileNavigationAndSportContextAcrossTabs() throws {
