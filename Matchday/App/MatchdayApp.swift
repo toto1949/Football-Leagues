@@ -6,13 +6,17 @@ import UserNotifications
     @UIApplicationDelegateAdaptor(FootballAppDelegate.self) private var delegate
     @StateObject private var store=MatchdayStore()
     @StateObject private var alerts=AlertManager()
+    @StateObject private var multi=MultiSportsStore()
+    @AppStorage("matchdayAppearance") private var appearance="System"
     @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
             RootTabs()
-                .environmentObject(store).environmentObject(alerts)
+                .environmentObject(store).environmentObject(alerts).environmentObject(multi)
                 .tint(Theme.accent)
-                .task { if alerts.enabled { await alerts.start(teams:store.favoriteIDs) } }
+                .preferredColorScheme(appearance == "Dark" ? .dark : appearance == "Light" ? .light : nil)
+                .task {await alerts.activate(teams:store.favoriteIDs)}
+                .onChange(of:scenePhase){_,phase in if phase == .active{Task{await alerts.activate(teams:store.favoriteIDs)}}}
                 .onReceive(NotificationCenter.default.publisher(for:.footballToken)){notification in if let token=notification.object as? String{Task{await alerts.receiveToken(token)}}}
                 .onReceive(NotificationCenter.default.publisher(for:.footballRegistrationFailed)){_ in alerts.registrationFailed()}
                 .onChange(of:store.favoriteIDs){_,ids in Task{await alerts.updateTeams(ids)}}
@@ -20,177 +24,138 @@ import UserNotifications
     }
 }
 enum Theme {
-    static let dark=Color(red:0.04,green:0.07,blue:0.10)
-    static let panel=Color(red:0.08,green:0.13,blue:0.17)
-    static let accent=Color(red:0.29,green:0.90,blue:0.61)
-    static let muted=Color(red:0.64,green:0.71,blue:0.75)
+    static let dark=Color(uiColor:.systemGroupedBackground)
+    static let panel=Color(uiColor:.secondarySystemGroupedBackground)
+    static let inset=Color(uiColor:.tertiarySystemFill)
+    static let accent=Color(uiColor:UIColor { traits in
+        traits.userInterfaceStyle == .dark ? UIColor(red:0.34,green:0.91,blue:0.66,alpha:1) : UIColor(red:0.00,green:0.43,blue:0.27,alpha:1)
+    })
+    static let muted=Color.secondary
 }
 struct RootTabs:View {
     @EnvironmentObject private var store:MatchdayStore
+    @EnvironmentObject private var multi:MultiSportsStore
+    @EnvironmentObject private var alerts:AlertManager
     @Environment(\.scenePhase) private var phase
+    @ObservedObject private var router=ReminderRouter.shared
     @State private var tab=0
+    @State private var matchPath=NavigationPath()
+    @State private var routeRevision=UUID()
+    @State private var pendingRoute:ReminderRoute?
+    @State private var routeError=false
     var body:some View {
         TabView(selection:$tab) {
-            NavigationStack{ScoresView()}.tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
-            NavigationStack{StandingsView()}.tabItem{Label("Tables",systemImage:"list.number")}.tag(1)
-            NavigationStack{FavoritesView()}.tabItem{Label("Following",systemImage:"star")}.tag(2)
-            NavigationStack{SettingsView()}.tabItem{Label("Settings",systemImage:"gearshape")}.tag(3)
+            NavigationStack(path:$matchPath){if multi.selected == .football {ScoresView()}else{MultiScoresView()}}.id(multi.selected).tabItem{Label("Matches",systemImage:"sportscourt")}.tag(0)
+            NavigationStack{if multi.selected == .football{StandingsView().sportContextPicker()}else{SportCompetitionProfileView(sport:multi.selected,root:true).sportContextPicker()}}.id(multi.selected).tabItem{Label("Tables",systemImage:"list.number")}.tag(1)
+            NavigationStack{FavoritesView().sportContextPicker()}.id(multi.selected).tabItem{Label("Following",systemImage:"star")}.tag(2)
+            NavigationStack{SettingsView().sportContextPicker()}.id(multi.selected).tabItem{Label("Profile",systemImage:"person.crop.circle")}.tag(3)
         }
-        .preferredColorScheme(.dark)
-        .task(id:MatchDate.key(store.date)) {await store.load()}
-        .task(id:phase) {
-            guard phase == .active else{return}
+        .task {await multi.refreshCapabilities();store.prepareDate(for:multi.selected)}
+        .onChange(of:multi.selected){_,sport in matchPath=NavigationPath();store.prepareDate(for:sport)}
+        .task(id:"\(multi.selected.rawValue):\(MatchDate.key(store.date)):\(routeRevision)") {
+            await loadSelected()
+            openPendingRoute()
+        }
+        .task(id:"\(phase)-\(tab)-\(multi.selected.rawValue)-\(MatchDate.key(store.date))") {
+            guard phase == .active,tab != 3 else{return}
+            if multi.selected == .football {
+                if !store.scheduleIsFresh{await loadSelected()}
+            }else if !multi.scheduleIsFresh(on:store.date){await loadSelected()}
+            guard MatchDate.key(store.date)==MatchDate.key(Date()) else{return}
+            let seconds=multi.selected == .football ? 45:30
             while !Task.isCancelled {
-                do{try await Task.sleep(for:.seconds(60))}catch{return}
-                guard phase == .active,tab==0 || tab==2 else{continue}
-                await store.load()
+                do{try await Task.sleep(for:.seconds(seconds))}catch{return}
+                guard phase == .active,tab != 3 else{return}
+                await loadSelected()
             }
         }
+        .task(id:router.pending){
+            guard let route=router.pending else{return}
+            if !multi.enabled.contains(route.sport){await multi.refreshCapabilities()}
+            guard multi.enabled.contains(route.sport),let date=MatchDate.parse(route.scheduleDate) else{router.consume();routeError=true;return}
+            multi.select(route.sport);store.selectDate(date,limit:route.sport == .football ? 14:366)
+            guard MatchDate.key(store.date)==route.scheduleDate else{router.consume();routeError=true;return}
+            tab=0;matchPath=NavigationPath();pendingRoute=route;routeRevision=UUID();router.consume()
+        }
+        .alert("Game unavailable",isPresented:$routeError){Button("OK",role:.cancel){}}message:{Text("The game may not be available for this date. Choose a match from the refreshed schedule.")}
+    }
+    private func loadSelected() async {
+        let sport=multi.selected,date=store.date
+        if sport == .football {
+            await store.load()
+            guard multi.selected==sport,!Task.isCancelled else{return}
+            await alerts.reconcile(store.matches.map{ReminderTarget(match:$0)},fresh:store.scheduleIsFresh)
+        }else{
+            await multi.load(on:date)
+            guard multi.selected==sport,!Task.isCancelled else{return}
+            await alerts.reconcile(multi.games.map{ReminderTarget(game:$0)},fresh:multi.scheduleIsFresh(on:date))
+        }
+        openPendingRoute()
+    }
+    private func openPendingRoute(){
+        guard let route=pendingRoute,route.sport==multi.selected,route.scheduleDate==MatchDate.key(store.date) else{return}
+        if route.sport == .football,let id=Int(route.gameID),let match=store.matches.first(where:{$0.id==id}){
+            matchPath.append(store.resolved(match));pendingRoute=nil
+        }else if route.sport != .football,let game=multi.games.first(where:{$0.id==route.gameID}){
+            matchPath.append(game);pendingRoute=nil
+        }else if !(store.loading||multi.loading){routeError=true;pendingRoute=nil}
     }
 }
 struct EmptyPanel:View {
     let icon:String;let title:String;let detail:String
     var body:some View {
-        VStack(spacing:10){Image(systemName:icon).font(.system(size:32)).foregroundStyle(Theme.accent);Text(title).font(.headline);Text(detail).font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)}
-            .frame(maxWidth:.infinity).padding(30).background(Theme.panel,in:RoundedRectangle(cornerRadius:18))
+        VStack(spacing:10){
+            Image(systemName:icon).font(.system(size:31,weight:.medium)).foregroundStyle(Theme.accent)
+            Text(title).font(.headline)
+            Text(detail).font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+        }.frame(maxWidth:.infinity).padding(28).background(Theme.panel,in:RoundedRectangle(cornerRadius:16))
     }
 }
-struct ScoresView: View {
+struct SportPicker:View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var multi:MultiSportsStore
     @EnvironmentObject private var store:MatchdayStore
     var body:some View {
-        ScrollView {
-            LazyVStack(alignment:.leading,spacing:16){
-                VStack(alignment:.leading,spacing:5){
-                    Text("MATCHDAY").font(.caption.weight(.semibold)).tracking(3).foregroundStyle(Theme.accent)
-                    Text("The game\nis on.").font(.system(.largeTitle,design:.rounded,weight:.bold)).accessibilityAddTraits(.isHeader)
-                    HStack{Circle().fill(store.dataMode=="live" && !store.stale ? Theme.accent : Theme.muted).frame(width:8,height:8);Text(store.dataMode=="demo" ? "DEMO • fictional clubs, not real results" : store.stale ? "Cached scores • may be outdated" : store.dataMode=="live" ? "Live data · refreshes every minute" : store.dataMode=="delayed" ? "Delayed scores" : "Match service").font(.caption).foregroundStyle(Theme.muted)}
-                }.padding(.bottom,4)
-                dateBar
-                Picker("Match status",selection:$store.filter){ForEach(MatchFilter.allCases){Text($0.rawValue).tag($0)}}.pickerStyle(.segmented)
-                HStack {
-                    Menu{Button("All competitions"){store.competition=""};ForEach(store.options,id:\.code){c in Button(c.name){store.competition=c.code}}}label:{Label(store.options.first(where:{$0.code==store.competition})?.name ?? "All leagues",systemImage:"line.3.horizontal.decrease.circle")}
-                    Spacer()
-                    if let date=store.updatedAt{Text(date,style:.relative).font(.caption).foregroundStyle(Theme.muted).accessibilityLabel("Last updated")}
-                    Button{Task{await store.load()}}label:{Image(systemName:"arrow.clockwise").padding(8)}.accessibilityLabel("Refresh matches")
+        NavigationStack {
+            List {
+                Section("Available now"){
+                    ForEach(SportKind.allCases.filter{multi.enabled.contains($0)}){sport in
+                        Button{
+                            if multi.selected != sport {store.prepareDate(for:sport);multi.select(sport)}
+                            dismiss()
+                        }label:{
+                            HStack{
+                                Label(sport.title,systemImage:sport.icon)
+                                Spacer()
+                                if sport != .football{Text(sport.leagueTitle).font(.caption).foregroundStyle(.secondary)}
+                                if multi.selected == sport{Image(systemName:"checkmark.circle.fill").foregroundStyle(Theme.accent)}
+                            }
+                        }.foregroundStyle(Color.primary).accessibilityIdentifier("choose-sport-"+sport.rawValue)
+                    }
                 }
-                if store.loading && store.matches.isEmpty {ProgressView("Loading matches…").frame(maxWidth:.infinity).padding(40)}
-                if let error=store.error {
-                    VStack(alignment:.leading,spacing:8){Label(error,systemImage:"wifi.exclamationmark").font(.subheadline);Button("Try again"){Task{await store.load()}}.buttonStyle(.bordered)}
-                        .frame(maxWidth:.infinity,alignment:.leading).padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:14))
-                }
-                if store.visibleMatches.isEmpty && !store.loading && store.error==nil {EmptyPanel(icon:"sportscourt",title:"No matches to show",detail:"Try another day, league or match status.")}
-                ForEach(store.visibleMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain).accessibilityIdentifier("match-\(m.id)")}
-                Text("Football data provided by the Football-Data.org API").font(.caption).foregroundStyle(Theme.muted)
-            }.padding()
-        }.background(Theme.dark.ignoresSafeArea())
-        .navigationTitle("Matches").navigationBarTitleDisplayMode(.inline)
-        .searchable(text:$store.search,prompt:"Search clubs or leagues")
-        .navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}
-        .refreshable{await store.load()}
-    }
-    var dateBar:some View{
-        HStack{
-            Button{store.date=MatchDate.shifted(store.date,-1);store.competition=""}label:{Image(systemName:"chevron.left").frame(width:44,height:44)}.disabled((MatchDate.calendar.dateComponents([.day],from:MatchDate.calendar.startOfDay(for:Date()),to:MatchDate.calendar.startOfDay(for:store.date)).day ?? 0) <= -14).accessibilityLabel("Previous match day")
-            Spacer()
-            VStack(spacing:3){Text(MatchDate.key(store.date)==MatchDate.key(Date()) ? "Today" : MatchDate.key(store.date)).font(.headline);Text("Schedule dates in UTC").font(.caption2).foregroundStyle(Theme.muted)}
-            Spacer()
-            Button{store.date=MatchDate.shifted(store.date,1);store.competition=""}label:{Image(systemName:"chevron.right").frame(width:44,height:44)}.disabled((MatchDate.calendar.dateComponents([.day],from:MatchDate.calendar.startOfDay(for:Date()),to:MatchDate.calendar.startOfDay(for:store.date)).day ?? 0) >= 14).accessibilityLabel("Next match day")
-        }.background(Theme.panel,in:RoundedRectangle(cornerRadius:16))
+                Section {
+                    ForEach(SportKind.allCases.filter{!multi.enabled.contains($0)}){sport in
+                        HStack{Label(sport.title,systemImage:sport.icon);Spacer();Text("Planned").font(.caption).foregroundStyle(Theme.muted)}
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {Text("Future sports")} footer: {Text("Additional sports will require separate licensed data providers. No scores are available for these sports yet.")}
+            }.navigationTitle("Sports")
+                .toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}
+        }
     }
 }
-struct ClubBadge:View{
-    let team:FootballTeam
-    var body:some View{Text(team.initials).font(.caption.weight(.bold)).foregroundStyle(Theme.accent).frame(width:46,height:46).background(Theme.accent.opacity(0.13),in:RoundedRectangle(cornerRadius:12)).accessibilityHidden(true)}
-}
-struct MatchCard:View {
-    @EnvironmentObject private var store:MatchdayStore
-    let match:FootballMatch
-    var body:some View {
-        VStack(spacing:15){
-            HStack{Text(match.competition.name).font(.caption.weight(.medium)).foregroundStyle(Theme.muted);Spacer();Text(match.isLive && store.dataMode != "live" ? "IN PLAY" : match.statusLabel).font(.caption2.weight(.bold)).padding(.horizontal,9).padding(.vertical,5).background(match.isLive ? Theme.accent.opacity(0.2):Color.white.opacity(0.08),in:Capsule()).foregroundStyle(match.isLive ? Theme.accent : .white)}
-            HStack(alignment:.top,spacing:8){
-                VStack(spacing:8){ClubBadge(team:match.home);Text(match.home.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
-                VStack(spacing:6){
-                    if let h=match.homeScore,let a=match.awayScore{Text("\(h) – \(a)").font(.title2.monospacedDigit().bold());Text(match.isLive ? "Score":match.isFinal ? "Result":"Score").font(.caption).foregroundStyle(Theme.muted)}
-                    else{Text(match.utcDate,format:.dateTime.hour().minute()).font(.headline.monospacedDigit());Text("Local time").font(.caption2).foregroundStyle(Theme.muted)}
-                }.frame(maxWidth:.infinity)
-                VStack(spacing:8){ClubBadge(team:match.away);Text(match.away.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)}.frame(maxWidth:.infinity)
+struct SportContextModifier:ViewModifier {
+    @EnvironmentObject private var multi:MultiSportsStore
+    @State private var showing=false
+    func body(content:Content)->some View {
+        content.toolbar {
+            ToolbarItem(placement:.topBarLeading){
+                Button{showing=true}label:{Label(multi.selected.title,systemImage:multi.selected.icon).font(.subheadline.weight(.semibold))}
+                    .accessibilityLabel("Choose sport")
             }
-        }.padding(16).background(Theme.panel,in:RoundedRectangle(cornerRadius:18)).accessibilityElement(children:.combine)
+        }.sheet(isPresented:$showing){SportPicker()}
     }
 }
-struct MatchDetail:View {
-    @EnvironmentObject private var store:MatchdayStore
-    @EnvironmentObject private var alerts:AlertManager
-    let match:FootballMatch
-    @State private var message=""
-    @State private var reminder=false
-    var current:FootballMatch{store.matches.first(where:{$0.id==match.id}) ?? match}
-    var body:some View {
-        ScrollView{VStack(alignment:.leading,spacing:20){
-            MatchCard(match:current)
-            Text("Kickoff").font(.headline)
-            Text(current.utcDate,format:.dateTime.weekday(.wide).month().day().hour().minute()).foregroundStyle(Theme.muted)
-            Text("Follow clubs").font(.headline)
-            ForEach([current.home,current.away]){team in
-                Button{store.toggle(team)}label:{HStack{ClubBadge(team:team);Text(team.name);Spacer();Image(systemName:store.favoriteIDs.contains(team.id) ? "star.fill":"star").foregroundStyle(Theme.accent)}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:14))}.buttonStyle(.plain).accessibilityIdentifier("follow-\(team.id)").accessibilityLabel((store.favoriteIDs.contains(team.id) ? "Unfollow ":"Follow ")+team.name)
-            }
-            if current.isUpcoming && !store.stale && store.dataMode != "demo" {
-                Button{if reminder{alerts.cancelKickoff(current);reminder=false;message="Reminder canceled"}else{Task{let result=await alerts.scheduleKickoff(current);message=result;reminder=result=="Reminder set"}}}label:{Label(reminder ? "Cancel kickoff reminder":"Remind me 10 minutes before",systemImage:reminder ? "bell.slash":"bell").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).foregroundStyle(.black)
-            }
-            if !message.isEmpty{Text(message).font(.subheadline).foregroundStyle(Theme.muted)}
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Match details").navigationBarTitleDisplayMode(.inline)
-    }
-}
-struct StandingsView:View {
-    @EnvironmentObject private var store:MatchdayStore
-    @State private var league="PL"
-    var body:some View {
-        ScrollView{LazyVStack(alignment:.leading,spacing:10){
-            Picker("League",selection:$league){ForEach(LeagueOption.supported){Text($0.title).tag($0.id)}}.pickerStyle(.menu)
-            if store.standingsLoading{ProgressView("Loading standings…").frame(maxWidth:.infinity).padding(40)}
-            if let error=store.standingsError{EmptyPanel(icon:"chart.bar.xaxis",title:"Standings",detail:error)}
-            if !store.standings.isEmpty{
-                HStack{Text("#").frame(width:29);Text("Club");Spacer();Text("P").frame(width:35);Text("GD").frame(width:35);Text("PTS").frame(width:42)}.font(.caption.weight(.semibold)).foregroundStyle(Theme.muted).padding(.horizontal,8)
-                ForEach(store.standings){row in HStack(spacing:8){Text(String(row.position)).frame(width:29);Text(row.team.name).font(.subheadline.weight(.medium));Spacer(minLength:3);Text(String(row.played)).frame(width:35);Text(String(row.goalDifference)).frame(width:35);Text(String(row.points)).fontWeight(.bold).foregroundStyle(Theme.accent).frame(width:42)}.font(.subheadline.monospacedDigit()).padding(.vertical,13).padding(.horizontal,8).background(Theme.panel,in:RoundedRectangle(cornerRadius:12)).accessibilityElement(children:.combine)}
-            }else if !store.standingsLoading && store.standingsError==nil{EmptyPanel(icon:"list.number",title:"No standings available",detail:"Try selecting another competition.")}
-            Text("Football data provided by the Football-Data.org API").font(.caption).foregroundStyle(Theme.muted)
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Tables").task(id:league){await store.loadStandings(league)}.refreshable{await store.loadStandings(league)}
-    }
-}
-struct FavoritesView:View{
-    @EnvironmentObject private var store:MatchdayStore
-    var body:some View{
-        ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            if store.favorites.isEmpty{EmptyPanel(icon:"star",title:"Build your matchday",detail:"Tap a match, then follow the clubs you care about.")}
-            else{
-                Text("Your clubs").font(.headline)
-                ForEach(store.favorites.keys.sorted(),id:\.self){id in HStack{Text(store.favorites[id] ?? "Club");Spacer();Button{store.toggle(.init(id:id,name:store.favorites[id] ?? "Club",code:""))}label:{Image(systemName:"star.slash")}.accessibilityLabel("Unfollow club")}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
-                Text("Selected day's matches").font(.headline)
-                if store.followedMatches.isEmpty{Text("No matches for followed clubs on this day.").foregroundStyle(Theme.muted)}
-                ForEach(store.followedMatches){m in NavigationLink(value:m){MatchCard(match:m)}.buttonStyle(.plain)}
-            }
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Following").navigationDestination(for:FootballMatch.self){MatchDetail(match:$0)}
-    }
-}
-struct SettingsView:View {
-    @EnvironmentObject private var store:MatchdayStore
-    @EnvironmentObject private var alerts:AlertManager
-    var body:some View{
-        List{
-            Section("Match alerts"){
-                Text("Kickoff reminders are available for upcoming fixtures. Live score alerts require a live data plan and an available push service.")
-                Text(alerts.status).foregroundStyle(Theme.muted)
-                Button(alerts.enabled ? "Turn off live alerts":"Enable live alerts"){Task{if alerts.enabled{await alerts.stop()}else{await alerts.start(teams:store.favoriteIDs)}}}.disabled(!alerts.enabled && store.dataMode != "live")
-                Button("Open notification settings"){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}
-            }
-            Section("Data and privacy"){
-                Text("Club favorites are stored on your device. If you opt into live alerts, your device token and followed club IDs are stored on the alert server. Turning alerts off removes that subscription.")
-                Text("Scores may be delayed depending on the data plan.")
-                Link("Football data provided by the Football-Data.org API",destination:URL(string:"https://www.football-data.org")!)
-                if let url=URL(string:Bundle.main.object(forInfoDictionaryKey:"FOOTBALL_PRIVACY_URL") as? String ?? ""),url.scheme=="https"{Link("Privacy policy",destination:url)}
-            }
-            Section("About"){Text("Football Leagues");Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.0"));Link("Support and feedback",destination:URL(string:"https://github.com/toto1949/Football-Leagues/issues")!)}
-        }.navigationTitle("Settings")
-    }
+extension View {
+    func sportContextPicker()->some View{modifier(SportContextModifier())}
 }

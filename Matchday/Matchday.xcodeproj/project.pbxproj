@@ -17,6 +17,18 @@
 			"lastKnownFileType" = "sourcecode.swift";
 			"sourceTree" = "<group>";
 		};
+		"E1A55324853BD6869BFB2664" = {
+			"isa" = "PBXFileReference";
+			"path" = "FollowingSettingsViews.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"DDB51FE90FC89B51BCAF461B" = {
+			"isa" = "PBXFileReference";
+			"path" = "FootballDetailViews.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
 		"C3ACEAA8A8719D626BA56782" = {
 			"isa" = "PBXFileReference";
 			"path" = "MatchdayApp.swift";
@@ -32,6 +44,24 @@
 		"219F7BC925443D49320D5ECF" = {
 			"isa" = "PBXFileReference";
 			"path" = "Notifications.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"2D9FCDC0B2B5D9E60FBC09E1" = {
+			"isa" = "PBXFileReference";
+			"path" = "OfficialMediaViews.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"2E40E0A3AF4F81DD301852B0" = {
+			"isa" = "PBXFileReference";
+			"path" = "ProfileViews.swift";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"AAC558ECA8485A90B6B71C2D" = {
+			"isa" = "PBXFileReference";
+			"path" = "ScoreViews.swift";
 			"lastKnownFileType" = "sourcecode.swift";
 			"sourceTree" = "<group>";
 		};
@@ -103,9 +133,14 @@
 			"children" = (
 				"EFBAB933B3CFE7FD07E2D690",
 				"B1ADC112527D956A4EDCDDA0",
+				"E1A55324853BD6869BFB2664",
+				"DDB51FE90FC89B51BCAF461B",
 				"C3ACEAA8A8719D626BA56782",
 				"FE85352FDC90D72264AD8C85",
 				"219F7BC925443D49320D5ECF",
+				"2D9FCDC0B2B5D9E60FBC09E1",
+				"2E40E0A3AF4F81DD301852B0",
+				"AAC558ECA8485A90B6B71C2D",
 				"8BA2A034DDC9A46CE6A8E8EB",
 				"05FAC94380A70241F23780E7",
 				"96ED5C5789B174A01557791C",
@@ -202,8 +237,10 @@
 				"MARKETING_VERSION" = "1.0";
 				"CURRENT_PROJECT_VERSION" = "1";
 				"CODE_SIGN_STYLE" = "Automatic";
+				"MATCHDAY_PUSH_ENTITLEMENTS" = "";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(MATCHDAY_PUSH_ENTITLEMENTS)";
 				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
-				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/matchday-sports-redesign/docs/PRIVACY.md";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -223,8 +260,10 @@
 				"MARKETING_VERSION" = "1.0";
 				"CURRENT_PROJECT_VERSION" = "1";
 				"CODE_SIGN_STYLE" = "Automatic";
+				"MATCHDAY_PUSH_ENTITLEMENTS" = "";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "$(MATCHDAY_PUSH_ENTITLEMENTS)";
 				"FOOTBALL_API_BASE_URL" = "https://football-leagues-gateway-toto1949.onrender.com";
-				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/appstore-matchday-v1/docs/PRIVACY.md";
+				"FOOTBALL_PRIVACY_URL" = "https://github.com/toto1949/Football-Leagues/blob/matchday-sports-redesign/docs/PRIVACY.md";
 				"LD_RUNPATH_SEARCH_PATHS" = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -330,6 +369,14 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "B1ADC112527D956A4EDCDDA0";
 		};
+		"14356D0D17EF0EE5DAFD2A8C" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E1A55324853BD6869BFB2664";
+		};
+		"005F5A309E87251D652C3C47" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "DDB51FE90FC89B51BCAF461B";
+		};
 		"19A12F2094C156FB03F66C6A" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "C3ACEAA8A8719D626BA56782";
@@ -342,6 +389,18 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "219F7BC925443D49320D5ECF";
 		};
+		"6FEAA9D45A11CA4B05E5B782" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "2D9FCDC0B2B5D9E60FBC09E1";
+		};
+		"EA7E335C7D504FFCF4757792" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "2E40E0A3AF4F81DD301852B0";
+		};
+		"817025F3EAA0E72779A9B10B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AAC558ECA8485A90B6B71C2D";
+		};
 		"411EABF164223F81A509BE45" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8BA2A034DDC9A46CE6A8E8EB";
@@ -352,9 +411,14 @@
 			"files" = (
 				"ECD58201542A83F09A14A2A0",
 				"C3E0A804D9FF7D254538DC73",
+				"14356D0D17EF0EE5DAFD2A8C",
+				"005F5A309E87251D652C3C47",
 				"19A12F2094C156FB03F66C6A",
 				"DDEB070A20B85DBC563108C3",
 				"247C6D768D5E0473FDD3C243",
+				"6FEAA9D45A11CA4B05E5B782",
+				"EA7E335C7D504FFCF4757792",
+				"817025F3EAA0E72779A9B10B",
 				"411EABF164223F81A509BE45",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
