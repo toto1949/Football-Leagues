@@ -7,6 +7,9 @@ import Combine
     @Published var search=""
     @Published var competition=""
     @Published private(set) var matches:[FootballMatch]=[]
+    @Published private(set) var liveScores:[Int:FootballLiveScore]=[:]
+    @Published private(set) var loadedDateKey:String?
+    @Published private(set) var standingsMedia:OfficialMedia?
     @Published private(set) var favorites:[Int:String]=[:]
     @Published private(set) var pinnedCompetitions:[String:String]=[:]
     @Published private(set) var savedMatches:[Int:FootballMatch]=[:]
@@ -21,6 +24,7 @@ import Combine
     private let api:any FootballScheduleProviding
     private let cache:MatchCache
     private var requestID=UUID()
+    private var loadingKey:String?
     private var standingsID=UUID()
     private let defaults:UserDefaults
     init(api:any FootballScheduleProviding=FootballAPI(),cache:MatchCache=MatchCache(),defaults providedDefaults:UserDefaults?=nil) {
@@ -33,7 +37,7 @@ import Combine
         self.api=api;self.cache=cache;self.defaults=defaults
         if let d=defaults.data(forKey:"footballFavorites"),let f=try? JSONDecoder().decode([Int:String].self,from:d){favorites=f}
         if let d=defaults.data(forKey:"footballPinnedCompetitions"),let v=try? JSONDecoder().decode([String:String].self,from:d){pinnedCompetitions=v}
-        if let d=defaults.data(forKey:"footballSavedMatches"),let v=try? JSONDecoder().decode([Int:FootballMatch].self,from:d){savedMatches=v}
+        if let d=defaults.data(forKey:"footballSavedMatches"),let v=try? JSONDecoder().decode([Int:FootballMatch].self,from:d){savedMatches=v.mapValues(\.withoutMedia)}
 
     }
     var favoriteIDs:Set<Int>{Set(favorites.keys)}
@@ -55,8 +59,34 @@ import Combine
         let c=MatchDate.calendar
         let day=c.startOfDay(for:value), today=c.startOfDay(for:Date())
         let offset=c.dateComponents([.day],from:today,to:day).day ?? 0
-        guard abs(offset)<=limit else{return}
+        guard abs(offset)<=limit,MatchDate.key(day) != MatchDate.key(date) else{return}
+        requestID=UUID();loading=false;loadingKey=nil;matches=[];liveScores=[:];loadedDateKey=nil;updatedAt=nil;error=nil;dataMode="unknown";stale=false
         date=day
+    }
+    func prepareDate(for sport:SportKind){
+        let day=MatchDate.calendar.startOfDay(for:date),today=MatchDate.calendar.startOfDay(for:Date())
+        let distance=abs(MatchDate.calendar.dateComponents([.day],from:today,to:day).day ?? 0)
+        if sport == .football && distance>14{selectDate(Date(),limit:14)}
+    }
+    var scheduleIsFresh:Bool{
+        guard loadedDateKey==MatchDate.key(date),!stale,error==nil,dataMode != "demo",let updatedAt else{return false}
+        let age=Date().timeIntervalSince(updatedAt);return age>=(-10)&&age<180
+    }
+    func score(for matchID:Int)->FootballLiveScore?{
+        guard let score=liveScores[matchID],score.isFresh() else{return nil};return score
+    }
+    func resolved(_ match:FootballMatch)->FootballMatch{
+        let base=matches.first(where:{$0.id==match.id}) ?? savedMatches[match.id] ?? match
+        guard let score=score(for:base.id) else{return base}
+        return .init(id:base.id,utcDate:base.utcDate,status:score.status,competition:base.competition,home:base.home,away:base.away,homeScore:score.homeScore,awayScore:score.awayScore)
+    }
+    var displayedMatches:[FootballMatch]{matches.map(resolved)}
+    func acceptDetail(_ data:FootballDetailEnvelope,match:FootballMatch){
+        guard matches.contains(where:{$0.id==match.id}),data.matchId==match.id,data.stale != true,
+              let source=data.sourceFetchedAt,let status=data.status,let home=data.homeScore,let away=data.awayScore else{return}
+        let snapshot=FootballLiveScore(matchId:match.id,status:status,clock:data.clock,homeScore:home,awayScore:away,sourceFetchedAt:source,live:data.live==true)
+        guard snapshot.isFresh(),snapshot.sourceFetchedAt >= (liveScores[snapshot.matchId]?.sourceFetchedAt ?? .distantPast) else{return}
+        liveScores[snapshot.matchId]=snapshot
     }
     func isPinned(_ competition:FootballCompetition)->Bool { pinnedCompetitions[competition.code] != nil }
     func togglePin(_ competition:FootballCompetition) {
@@ -67,49 +97,63 @@ import Combine
     func isSaved(_ match:FootballMatch)->Bool {savedMatches[match.id] != nil}
     func toggleSaved(_ match:FootballMatch) {
         if isSaved(match){savedMatches.removeValue(forKey:match.id)}
-        else if savedMatches.count<100 {savedMatches[match.id]=match}
+        else if savedMatches.count<100 {savedMatches[match.id]=(matches.first(where:{$0.id==match.id}) ?? match).withoutMedia}
         persistSaved()
     }
     private func persistSaved() {
-        if let data=try? JSONEncoder().encode(savedMatches){defaults.set(data,forKey:"footballSavedMatches")}
+        if let data=try? JSONEncoder().encode(savedMatches.mapValues(\.withoutMedia)){defaults.set(data,forKey:"footballSavedMatches")}
     }
     var visibleMatches:[FootballMatch] {
         let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
-        return matches.filter{m in filter.includes(m) && (competition.isEmpty || m.competition.code==competition) && (q.isEmpty || "\(m.home.name) \(m.away.name) \(m.competition.name)".localizedCaseInsensitiveContains(q))}
+        return displayedMatches.filter{m in filter.includes(m) && (competition.isEmpty || m.competition.code==competition) && (q.isEmpty || "\(m.home.name) \(m.away.name) \(m.competition.name)".localizedCaseInsensitiveContains(q))}
     }
-    var followedMatches:[FootballMatch]{matches.filter{$0.involves(favoriteIDs)||pinnedCompetitions[$0.competition.code] != nil||isSaved($0)}}
+    var followedMatches:[FootballMatch]{displayedMatches.filter{$0.involves(favoriteIDs)||pinnedCompetitions[$0.competition.code] != nil||isSaved($0)}}
     func toggle(_ team:FootballTeam) {
         guard team.id>0 else{return}
         if favorites[team.id] != nil {favorites.removeValue(forKey:team.id)} else if favorites.count<50{favorites[team.id]=team.name}
         if let d=try? JSONEncoder().encode(favorites){defaults.set(d,forKey:"footballFavorites")}
     }
     func load() async {
-        let key=MatchDate.key(date),id=UUID();requestID=id;loading=true;error=nil
-        defer{if requestID==id{loading=false}}
+        let selectedDate=date,key=MatchDate.key(selectedDate)
+        if loading&&loadingKey==key{return}
+        let id=UUID();requestID=id;loadingKey=key;loading=true;error=nil
+        defer{if requestID==id{loading=false;loadingKey=nil}}
         #if DEBUG
-        if DemoFixtures.enabled { apply(DemoFixtures.matches(date),local:false);loading=false;return }
+        if DemoFixtures.enabled {apply(DemoFixtures.matches(selectedDate),local:false);loadedDateKey=key;return}
         #endif
-        if let cached=cache.read(key){apply(cached,local:true)}else{matches=[];updatedAt=nil;stale=false;dataMode="unknown"}
-        do {
-            let result=try await api.matches(on:date);guard !Task.isCancelled,requestID==id else{return}
-            apply(result,local:false);cache.write(result,key:key)
-        } catch {
-            guard !Task.isCancelled,requestID==id else{return}
-            self.error=error.localizedDescription
+        if loadedDateKey != key {
+            matches=[];liveScores=[:];updatedAt=nil;stale=false;dataMode="unknown"
+            if let cached=cache.read(key){apply(cached,local:true);loadedDateKey=key}
         }
-        if requestID==id{loading=false}
+        do{
+            let result=try await api.matches(on:selectedDate)
+            guard !Task.isCancelled,requestID==id,MatchDate.key(date)==key else{return}
+            apply(result,local:false);loadedDateKey=key;cache.write(result,key:key)
+            liveScores=liveScores.filter{it in it.value.isFresh()&&matches.contains(where:{$0.id==it.key})}
+            if key==MatchDate.key(Date()),!result.stale {
+                do{
+                    let overlay=try await api.liveOverlays(on:selectedDate)
+                    guard !Task.isCancelled,requestID==id,MatchDate.key(date)==key else{return}
+                    let valid=overlay.snapshots.filter{snapshot in snapshot.isFresh()&&matches.contains(where:{$0.id==snapshot.matchId})}
+                    for score in valid where score.sourceFetchedAt >= (liveScores[score.matchId]?.sourceFetchedAt ?? .distantPast){liveScores[score.matchId]=score}
+                }catch{/* Football-data schedule remains available; no invented live score. */}
+            }
+        }catch{
+            guard !Task.isCancelled,requestID==id else{return}
+            self.error=error.localizedDescription;stale=updatedAt != nil
+        }
     }
     private func apply(_ envelope:MatchEnvelope,local:Bool){matches=envelope.matches.sorted{$0.utcDate<$1.utcDate};updatedAt=envelope.updatedAt;dataMode=envelope.dataMode;stale=local || envelope.stale
         if !local && envelope.dataMode != "demo" && !envelope.stale {
             var changed=false
-            for m in envelope.matches where savedMatches[m.id] != nil && savedMatches[m.id] != m {savedMatches[m.id]=m;changed=true}
+            for m in envelope.matches where savedMatches[m.id] != nil && savedMatches[m.id] != m {savedMatches[m.id]=m.withoutMedia;changed=true}
             if changed{persistSaved()}
         }
     }
     func loadStandings(_ code:String) async {
-        let id=UUID();standingsID=id;standingsLoading=true;standings=[];standingsError=nil
+        let id=UUID();standingsID=id;standingsLoading=true;standings=[];standingsMedia=nil;standingsError=nil
         defer{if standingsID==id{standingsLoading=false}}
-        do{let value=try await api.standings(code);guard !Task.isCancelled,standingsID==id else{return};standings=value.standings;if value.stale{standingsError="Showing cached standings."}}
+        do{let value=try await api.standings(code);guard !Task.isCancelled,standingsID==id else{return};standings=value.standings;standingsMedia=value.competitionMedia;if value.stale{standingsError="Showing cached standings."}}
         catch{guard !Task.isCancelled,standingsID==id else{return};standingsError=error.localizedDescription}
         if standingsID==id{standingsLoading=false}
     }
@@ -119,6 +163,7 @@ import Combine
     @Published private(set) var enabled:Set<SportKind>=[.football]
     @Published private(set) var selected:SportKind = .football
     @Published private(set) var games:[SportGame]=[]
+    @Published private(set) var loadedDateKey:String?
     @Published private(set) var saved:[String:SportGame]=[:]
     @Published private(set) var followedTeams:[String:SportParticipant]=[:]
     @Published private(set) var pinnedSports:Set<SportKind>=[]
@@ -136,6 +181,7 @@ import Combine
     private let defaults:UserDefaults
     private var generation=UUID()
     private var currentKey=""
+    private var restoredPreference=false
     init(defaults providedDefaults:UserDefaults?=nil,enabledSports:Set<SportKind>=[.football]){
         enabled=enabledSports.union([.football])
         #if DEBUG
@@ -143,8 +189,8 @@ import Combine
         #else
         defaults = providedDefaults ?? .standard
         #endif
-        if let d=defaults.data(forKey:"otherSportSavedGames"),let v=try? JSONDecoder().decode([String:SportGame].self,from:d){saved=v}
-        if let d=defaults.data(forKey:"otherSportFollowedTeams"),let v=try? JSONDecoder().decode([String:SportParticipant].self,from:d){followedTeams=v}
+        if let d=defaults.data(forKey:"otherSportSavedGames"),let v=try? JSONDecoder().decode([String:SportGame].self,from:d){saved=v.mapValues(\.withoutMedia)}
+        if let d=defaults.data(forKey:"otherSportFollowedTeams"),let v=try? JSONDecoder().decode([String:SportParticipant].self,from:d){followedTeams=v.mapValues(\.withoutMedia)}
         if let d=defaults.data(forKey:"otherSportPinnedLeagues"),let v=try? JSONDecoder().decode(Set<SportKind>.self,from:d){pinnedSports=v}
     }
     var visible:[SportGame]{
@@ -159,34 +205,53 @@ import Combine
             let response=try await api.supportedSports()
             // The gateway keeps disabled/unsupported feeds out of this set.
             enabled=Set(response.sports).union([.football])
+            if !restoredPreference {
+                #if DEBUG
+                let preferred=ProcessInfo.processInfo.arguments.contains("--reset-sport") ? nil:defaults.string(forKey:"matchdaySelectedSport").flatMap(SportKind.init(rawValue:))
+                #else
+                let preferred=defaults.string(forKey:"matchdaySelectedSport").flatMap(SportKind.init(rawValue:))
+                #endif
+                restoredPreference=true
+                if let preferred,enabled.contains(preferred),selected != preferred{select(preferred)}
+            }
             if !enabled.contains(selected){select(.football)}
         }catch{} // keep football working even if the multi-sport service is unavailable
     }
     func select(_ sport:SportKind){
-        guard enabled.contains(sport) else{return}
-        generation=UUID();selected=sport;games=[];updatedAt=nil;error=nil;stale=false;loading=false;currentKey="";search="";filter = .all
+        guard enabled.contains(sport),sport != selected else{return}
+        restoredPreference=true
+        #if DEBUG
+        if !ProcessInfo.processInfo.arguments.contains("--reset-sport"){defaults.set(sport.rawValue,forKey:"matchdaySelectedSport")}
+        #else
+        defaults.set(sport.rawValue,forKey:"matchdaySelectedSport")
+        #endif
+        generation=UUID();selected=sport;games=[];updatedAt=nil;loadedDateKey=nil;error=nil;stale=false;loading=false;currentKey="";search="";filter = .all
     }
     func load(on date:Date) async {
         let sport=selected
         guard sport != .football else{return}
         let key=sport.rawValue+":"+MatchDate.key(date)
         if loading && key==currentKey{return}
-        if key != currentKey {games=[];updatedAt=nil;stale=false}
+        if key != currentKey {games=[];updatedAt=nil;loadedDateKey=nil;stale=false}
         currentKey=key;let id=UUID();generation=id;loading=true;error=nil
         defer{if generation==id{loading=false}}
         do{
             let response=try await api.sportGames(sport,on:date)
             guard generation==id,!Task.isCancelled else{return}
-            games=response.games.sorted{$0.startsAt<$1.startsAt};updatedAt=response.updatedAt;stale=response.stale
+            games=response.games.sorted{$0.startsAt<$1.startsAt};loadedDateKey=MatchDate.key(date);updatedAt=response.updatedAt;stale=response.stale
             if !response.stale {
                 var changed=false
-                for g in games where saved[g.id] != nil && saved[g.id] != g {saved[g.id]=g;changed=true}
+                for g in games where saved[g.id] != nil && saved[g.id] != g {saved[g.id]=g.withoutMedia;changed=true}
                 if changed{persist()}
             }
         }catch{
             guard generation==id,!Task.isCancelled else{return}
             stale=updatedAt != nil;self.error=error.localizedDescription
         }
+    }
+    func scheduleIsFresh(on date:Date)->Bool{
+        guard loadedDateKey==MatchDate.key(date),!stale,error==nil,let updatedAt else{return false}
+        let age=Date().timeIntervalSince(updatedAt);return age>=(-10)&&age<180
     }
     var savedForSelected:[SportGame]{saved.values.filter{$0.sport==selected}.sorted{$0.startsAt<$1.startsAt}}
     var followedTeamsForSelected:[SportParticipant]{followedTeams.values.filter{$0.id.hasPrefix(selected.rawValue+":")}.sorted{$0.name<$1.name}}
@@ -195,7 +260,7 @@ import Combine
     func toggleFollow(_ team:SportParticipant){
         guard team.id.hasPrefix(selected.rawValue+":") else{return}
         if isFollowing(team){followedTeams.removeValue(forKey:team.id)}
-        else if followedTeams.count<200{followedTeams[team.id]=team}
+        else if followedTeams.count<200{followedTeams[team.id]=team.withoutMedia}
         if let d=try? JSONEncoder().encode(followedTeams){defaults.set(d,forKey:"otherSportFollowedTeams")}
     }
     func togglePin(_ sport:SportKind){
@@ -213,7 +278,7 @@ import Combine
     func isSaved(_ game:SportGame)->Bool{saved[game.id] != nil}
     func toggleSaved(_ game:SportGame){
         if isSaved(game){saved.removeValue(forKey:game.id)}
-        else if saved.count<100 {saved[game.id]=game}
+        else if saved.count<100 {saved[game.id]=game.withoutMedia}
         persist()
     }
     private func persist(){if let d=try? JSONEncoder().encode(saved){defaults.set(d,forKey:"otherSportSavedGames")}}
@@ -241,11 +306,12 @@ import Combine
             self.error=error.localizedDescription
         }
     }
-    var freshLive:Bool {
-        guard error==nil,let d=data,d.live==true,d.stale != true,
-              let fetched=d.sourceFetchedAt else{return false}
-        return Date().timeIntervalSince(fetched)<=90
+    var freshScore:Bool {
+        guard error==nil,let d=data,(d.live==true||d.status=="FINISHED"),d.stale != true,
+              let fetched=d.sourceFetchedAt,d.homeScore != nil,d.awayScore != nil else{return false}
+        let age=Date().timeIntervalSince(fetched);return age>=(-10)&&age<=90
     }
+    var freshLive:Bool{freshScore&&data?.live==true}
     func shouldRefresh(_ match:FootballMatch)->Bool {
         if data?.status=="FINISHED" || match.isFinal{return false}
         let since=Date().timeIntervalSince(match.utcDate)

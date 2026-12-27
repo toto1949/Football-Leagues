@@ -1,4 +1,5 @@
 import XCTest
+import UserNotifications
 @testable import FootballLeagues
 final class FootballTests:XCTestCase {
     func testFixtureDecodingPreservesUnknownScores() throws {
@@ -16,8 +17,8 @@ final class FootballTests:XCTestCase {
         XCTAssertEqual(FootballAPI().baseURL?.scheme,"https")
         XCTAssertEqual(FootballAPI().baseURL?.host,"football-leagues-gateway-toto1949.onrender.com")
     }
-    func testOnlyLicensedSportIsEnabled() {
-        XCTAssertEqual(SportKind.allCases.filter(\.available), [.football])
+    @MainActor func testGatewayCapabilitiesControlAvailableSports() {
+        XCTAssertEqual(MultiSportsStore().enabled, [.football])
         XCTAssertEqual(FootballCompetition.catalog.count, 13)
         XCTAssertTrue(FootballCompetition.catalog.contains { $0.code == "CLI" })
     }
@@ -101,4 +102,63 @@ final class FootballTests:XCTestCase {
         let untrusted=try FootballAPI.decoder.decode(ProfileEnrichment.self,from:Data(raw.replacingOccurrences(of:"https://upload.wikimedia.org",with:"https://example.org").utf8))
         XCTAssertNil(untrusted.image?.imageURL)
     }
+    @MainActor func testRealReminderPolicyHandlesSportNamespaceAndScheduleChanges() async throws {
+        let suite="AlertTests.\(UUID().uuidString)"
+        let defaults=try XCTUnwrap(UserDefaults(suiteName:suite))
+        defer{defaults.removePersistentDomain(forName:suite)}
+        let scheduler=TestReminderScheduler()
+        let now=Date()
+        let manager=AlertManager(scheduler:scheduler,defaults:defaults,clock:{now})
+        let team=FootballTeam(id:1,name:"Home",code:"H"),away=FootballTeam(id:2,name:"Away",code:"A")
+        let comp=FootballCompetition(code:"PL",name:"League")
+        let match=FootballMatch(id:7,utcDate:now.addingTimeInterval(3600),status:"TIMED",competition:comp,home:team,away:away,homeScore:nil,awayScore:nil)
+        let nba=SportGame(id:"basketball:7",sport:.basketball,league:"NBA",startsAt:now.addingTimeInterval(3600),scheduleDate:MatchDate.key(now),status:"scheduled",detail:nil,home:.init(id:"basketball:1",name:"Home NBA",code:"H"),away:.init(id:"basketball:2",name:"Away NBA",code:"A"),homeScore:nil,awayScore:nil,venue:nil)
+        let football=ReminderTarget(match:match),basketball=ReminderTarget(game:nba)
+        XCTAssertNotEqual(football.id,basketball.id)
+        let rejected=await manager.schedule(football,fresh:false)
+        XCTAssertTrue(rejected.contains("Refresh"));XCTAssertTrue(scheduler.items.isEmpty)
+        let first=await manager.schedule(football,fresh:true)
+        XCTAssertEqual(first,"Reminder set")
+        manager.changeLead(30)
+        let second=await manager.schedule(basketball,fresh:true)
+        XCTAssertEqual(second,"Reminder set");XCTAssertEqual(scheduler.items.count,2)
+        XCTAssertEqual(scheduler.records[basketball.id]?.leadMinutes,30)
+        let shifted=FootballMatch(id:7,utcDate:now.addingTimeInterval(5400),status:"TIMED",competition:comp,home:team,away:away,homeScore:nil,awayScore:nil)
+        await manager.reconcile([.init(match:shifted)],fresh:false)
+        XCTAssertEqual(scheduler.records[football.id]?.target.startAt,match.utcDate)
+        await manager.reconcile([.init(match:shifted)],fresh:true)
+        XCTAssertEqual(scheduler.records[football.id]?.target.startAt,shifted.utcDate)
+        XCTAssertEqual(scheduler.records[football.id]?.leadMinutes,10)
+        let canceled=FootballMatch(id:7,utcDate:shifted.utcDate,status:"CANCELLED",competition:comp,home:team,away:away,homeScore:nil,awayScore:nil)
+        await manager.reconcile([.init(match:canceled)],fresh:true)
+        XCTAssertNil(scheduler.records[football.id]);XCTAssertNotNil(scheduler.records[basketball.id])
+        await manager.cancel(basketball);XCTAssertTrue(scheduler.items.isEmpty)
+    }
+    func testReminderPayloadAndFreshness() throws {
+        XCTAssertNil(ReminderRoute(info:["sport":"other","gameID":"1","scheduleDate":"2026-12-27"]))
+        XCTAssertNil(ReminderRoute(info:["sport":"football","gameID":"1","scheduleDate":"2026-02-30"]))
+        let route=try XCTUnwrap(ReminderRoute(info:["sport":"baseball","gameID":"baseball:1","scheduleDate":"2026-12-27"]))
+        XCTAssertEqual(route.sport,.baseball)
+        let now=Date()
+        let live=FootballLiveScore(matchId:1,status:"IN_PLAY",clock:"55'",homeScore:0,awayScore:1,sourceFetchedAt:now.addingTimeInterval(-2),live:true)
+        XCTAssertTrue(live.isFresh(now:now));XCTAssertEqual(live.homeScore,0)
+        XCTAssertFalse(live.isFresh(now:now.addingTimeInterval(120)))
+    }
+    func testOfficialAssetFailsClosedAfterExpiryOrNonHTTPS() throws {
+        let yesterday=MatchDate.key(MatchDate.shifted(Date(),-1)),tomorrow=MatchDate.key(MatchDate.shifted(Date(),1))
+        let good=OfficialMedia(url:"https://licensed.example.com/crest.png",sourceUrl:"https://licensed.example.com/rights",title:"Approved reference",credit:"Rights holder",validFrom:yesterday,validUntil:tomorrow,provider:"football-data",sport:"football",kind:"team",entityId:"1",teamId:nil,season:nil,official:true)
+        XCTAssertNotNil(good.imageURL)
+        let expired=OfficialMedia(url:good.url,sourceUrl:good.sourceUrl,title:good.title,credit:good.credit,validFrom:yesterday,validUntil:yesterday,provider:good.provider,sport:good.sport,kind:good.kind,entityId:good.entityId,teamId:nil,season:nil,official:true)
+        XCTAssertNil(expired.imageURL)
+    }
+}
+
+@MainActor private final class TestReminderScheduler:LocalReminderScheduling {
+    var records:[String:ReminderRecord]=[:]
+    var items:[PendingGameReminder]{records.values.map{.init(id:$0.id,title:$0.target.title,date:$0.fireAt,route:$0.target.route)}}
+    func status() async -> UNAuthorizationStatus{.authorized}
+    func requestAuthorization() async throws -> Bool{true}
+    func schedule(_ record:ReminderRecord) async throws{records[record.id]=record}
+    func pending() async -> [PendingGameReminder]{items}
+    func remove(_ ids:[String]){for id in ids{records.removeValue(forKey:id)}}
 }

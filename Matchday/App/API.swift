@@ -17,6 +17,10 @@ protocol FootballScheduleProviding {
     var sport: SportKind { get }
     func matches(on date: Date) async throws -> MatchEnvelope
     func standings(_ code: String) async throws -> StandingsEnvelope
+    func liveOverlays(on date:Date) async throws -> FootballLiveOverlayEnvelope
+}
+extension FootballScheduleProviding {
+    func liveOverlays(on date:Date) async throws -> FootballLiveOverlayEnvelope{.init(snapshots:[],partial:false)}
 }
 struct FootballAPI: FootballScheduleProviding {
     var sport: SportKind { .football }
@@ -54,6 +58,7 @@ struct FootballAPI: FootballScheduleProviding {
     }
     func matches(on date: Date) async throws -> MatchEnvelope { try await request("v1/matches",query:[URLQueryItem(name:"date",value:MatchDate.key(date))]) }
     func standings(_ code: String) async throws -> StandingsEnvelope { try await request("v1/standings/"+code) }
+    func liveOverlays(on date:Date) async throws -> FootballLiveOverlayEnvelope {try await request("v2/football/live-overlays",query:[.init(name:"date",value:MatchDate.key(date))])}
     func health() async throws -> GatewayHealth { try await request("health") }
     func footballDetails(_ match:FootballMatch) async throws -> FootballDetailEnvelope {
         try await request("v2/football/\(match.id)/details",query:[.init(name:"date",value:MatchDate.key(match.utcDate))])
@@ -76,11 +81,12 @@ struct MatchCache {
     init(folder: URL?=nil) { self.folder=folder ?? FileManager.default.urls(for:.cachesDirectory,in:.userDomainMask)[0].appendingPathComponent("matchday",isDirectory:true) }
     func read(_ key:String) -> MatchEnvelope? {
         guard let d=try? Data(contentsOf:folder.appendingPathComponent(key+".json")),let value=try? JSONDecoder().decode(MatchEnvelope.self,from:d),Date().timeIntervalSince(value.updatedAt)<86400 else{return nil}
-        return value
+        return .init(matches:value.matches.map(\.withoutMedia),updatedAt:value.updatedAt,dataMode:value.dataMode,stale:value.stale)
     }
     func write(_ value: MatchEnvelope,key:String) {
         try? FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
-        if let d=try? JSONEncoder().encode(value){try? d.write(to:folder.appendingPathComponent(key+".json"),options:.atomic)}
+        let cacheable=MatchEnvelope(matches:value.matches.map(\.withoutMedia),updatedAt:value.updatedAt,dataMode:value.dataMode,stale:value.stale)
+        if let d=try? JSONEncoder().encode(cacheable){try? d.write(to:folder.appendingPathComponent(key+".json"),options:.atomic)}
         if let files=try? FileManager.default.contentsOfDirectory(at:folder,includingPropertiesForKeys:[.contentModificationDateKey]) {
             for f in files where f.pathExtension=="json" {
                 if let date=(try? f.resourceValues(forKeys:[.contentModificationDateKey]))?.contentModificationDate,Date().timeIntervalSince(date)>86400 { try? FileManager.default.removeItem(at:f) }

@@ -168,17 +168,15 @@ export class ProfileEnrichmentProvider{
     return {id:'award:'+entity.id+':'+i,title,period,sourceUrl:wiki(entity.id)+'#P166',source:'Wikidata',kind:'award'};
   }).filter(Boolean);
  }
- async titles(entity,kind){
+ async titles(entity){
   if(!qid(entity.id))return [];
-  const q=kind==='team'?
-   'SELECT ?edition ?editionLabel ?comp ?compLabel WHERE {?edition wdt:P1346 wd:'+entity.id+'; wdt:P3450 ?comp. SERVICE wikibase:label {bd:serviceParam wikibase:language "en".}} LIMIT 100':
-   'SELECT ?edition ?editionLabel ?winner ?winnerLabel WHERE {?edition wdt:P3450 wd:'+entity.id+'; wdt:P1346 ?winner. SERVICE wikibase:label {bd:serviceParam wikibase:language "en".}} LIMIT 100';
+  const q='SELECT ?edition ?editionLabel ?comp ?compLabel WHERE {?edition wdt:P1346 wd:'+entity.id+'; wdt:P3450 ?comp. SERVICE wikibase:label {bd:serviceParam wikibase:language "en".}} LIMIT 100';
   const data=await this.json('https://query.wikidata.org/sparql',{query:q,format:'json'},7*86400000);
   return (data.results?.bindings??[]).map(x=>{
-    const id=x.edition?.value?.split('/').at(-1),period=clean(x.editionLabel?.value),title=clean(kind==='team'?x.compLabel?.value:x.winnerLabel?.value);
+    const id=x.edition?.value?.split('/').at(-1),period=clean(x.editionLabel?.value),title=clean(x.compLabel?.value);
     if(!qid(id)||!period||!title||qid(title))return null;
-    if(kind==='team'&&['Major League Baseball','National Football League','National Basketball Association'].includes(title))return null; // prefer explicitly named championship series over season-level duplicate records.
-    return {id:'title:'+id+':'+title,title,period,sourceUrl:wiki(id),source:'Wikidata',kind:kind==='team'?'title':'champion'};
+    if(['Major League Baseball','National Football League','National Basketball Association'].includes(title))return null;
+    return {id:'title:'+id+':'+title,title,period,sourceUrl:wiki(id),source:'Wikidata',kind:'title'};
   }).filter(Boolean);
  }
  async enrichment({kind,sport,name='',team='',code=''}){
@@ -204,7 +202,7 @@ export class ProfileEnrichmentProvider{
   let partial=false,image=null,items=verifiedOfficial(entity.id,kind);
   const jobs=[this.imageFor(entity,kind).then(v=>{image=v;})];
   if(kind==='player')jobs.push(this.awards(entity).then(v=>items.push(...v)));
-  else if(kind==='team')jobs.push(this.titles(entity,kind).then(v=>items.push(...v)));
+  else if(kind==='team')jobs.push(this.titles(entity).then(v=>items.push(...v)));
   for(const result of await Promise.allSettled(jobs)){if(result.status==='rejected')partial=true;}
   const record={available:true,entityId:entity.id,sourceUrl:wiki(entity.id),source:'Wikidata / Wikimedia Commons',image,achievements:mergeHonours(items),partial,updatedAt:new Date(this.clock()).toISOString()};
   if(this.results.size>=256)this.results.delete(this.results.keys().next().value);

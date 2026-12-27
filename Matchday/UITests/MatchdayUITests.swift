@@ -3,7 +3,7 @@ import XCTest
 final class MatchdayUITests: XCTestCase {
     func testConfiguredGatewayShowsRealDelayedData() {
         let app = XCUIApplication()
-        app.launchArguments = []
+        app.launchArguments = ["--reset-sport"]
         app.launch()
         // The preview host may be asleep; allow its cold-start window.
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout: 110))
@@ -76,7 +76,7 @@ final class MatchdayUITests: XCTestCase {
     }
     func testRealBasketballAndFootballFeeds() {
         let app=XCUIApplication()
-        app.launchArguments=[]
+        app.launchArguments=["--reset-sport"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         app.buttons["Choose sport"].tap()
@@ -103,7 +103,7 @@ final class MatchdayUITests: XCTestCase {
     }
     func testVerifiedFootballLineupsAndStats() throws {
         let app=XCUIApplication()
-        app.launchArguments=[]
+        app.launchArguments=["--reset-sport"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         // The completed Coventry-Chelsea fixture was verified against both APIs on Dec 27.
@@ -132,11 +132,12 @@ final class MatchdayUITests: XCTestCase {
     }
     @MainActor func testVerifiedFootballLiveSnapshot() async throws {
         let app=XCUIApplication()
-        app.launchArguments=[]
+        app.launchArguments=["--reset-sport"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         let match=app.descendants(matching:.any)["match-560704"].firstMatch
-        guard match.waitForExistence(timeout:8),match.label.localizedCaseInsensitiveContains("IN PLAY") else{throw XCTSkip("Verified live fixture is not in progress")}
+        guard match.waitForExistence(timeout:8) else{throw XCTSkip("Verified fixture is not on this date's scoreboard")}
+        guard match.label.localizedCaseInsensitiveContains("IN PLAY")||match.label.localizedCaseInsensitiveContains("LIVE")||match.label.contains("'") else{throw XCTSkip("Verified live fixture is not in progress")}
         match.tap()
         if !app.staticTexts["Live snapshot • PitchAPI"].waitForExistence(timeout:35) {
             // Verify the upstream independently: a delayed scoreboard can say in-play
@@ -157,7 +158,7 @@ final class MatchdayUITests: XCTestCase {
     }
     func testProfileNavigationAndSportContextAcrossTabs() throws {
         let app=XCUIApplication()
-        app.launchArguments=[]
+        app.launchArguments=["--reset-sport"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         app.tabBars.buttons["Tables"].tap()
@@ -206,7 +207,7 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Football following"].waitForExistence(timeout:10))
     }
     func testVerifiedEditorialPhotoAndClubHonours() throws {
-        let app=XCUIApplication();app.launchArguments=[];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--reset-sport"];app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         let match=app.descendants(matching:.any)["match-560706"].firstMatch
         guard match.waitForExistence(timeout:10) else{throw XCTSkip("Verified Dec 27 fixture is not on the scoreboard")}
@@ -225,7 +226,7 @@ final class MatchdayUITests: XCTestCase {
         let honoursShot=XCTAttachment(screenshot:app.screenshot());honoursShot.name="Source-linked Coventry honours";honoursShot.lifetime = .keepAlways;add(honoursShot)
     }
     func testVerifiedPlayerPortraitAndCompetitionPhoto() throws {
-        let app=XCUIApplication();app.launchArguments=[];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--reset-sport"];app.launch()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
         let match=app.descendants(matching:.any)["match-560706"].firstMatch
         guard match.waitForExistence(timeout:10) else{throw XCTSkip("Verified Dec 27 fixture is not on the scoreboard")}
@@ -247,7 +248,8 @@ final class MatchdayUITests: XCTestCase {
         palmer.tap()
         XCTAssertTrue(app.navigationBars["Player profile"].waitForExistence(timeout:10))
         XCTAssertTrue(credit.waitForExistence(timeout:85))
-        XCTAssertTrue(app.descendants(matching:.any)["profile-editorial-photo"].firstMatch.waitForExistence(timeout:30))
+        let playerPhoto=app.descendants(matching:.any).matching(NSPredicate(format:"identifier == %@ OR label == %@","profile-editorial-photo","Editorial photo of Cole Palmer")).firstMatch
+        XCTAssertTrue(playerPhoto.waitForExistence(timeout:30))
         let portrait=XCTAttachment(screenshot:app.screenshot());portrait.name="Licensed Cole Palmer portrait";portrait.lifetime = .keepAlways;add(portrait)
         let award=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] %@", "FIFA Club World Cup Golden Ball")).firstMatch
         for _ in 0..<8 where !award.isHittable{app.swipeUp()}

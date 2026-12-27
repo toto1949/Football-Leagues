@@ -14,9 +14,9 @@ export function normalizeStandings(data){
 export function transitions(prev,now){
  if(!prev)return [];
  let result=[];
- if(!LIVE.has(prev.status)&&LIVE.has(now.status)&&!FINAL.has(prev.status)) result.push({kind:'kickoff',key:'kickoff',title:'Kickoff',body:now.home.name+' vs '+now.away.name+' is underway.'});
- if(now.homeScore!=null&&now.awayScore!=null&&prev.homeScore!=null&&prev.awayScore!=null&&(now.homeScore>prev.homeScore||now.awayScore>prev.awayScore)&&!(FINAL.has(prev.status)||FINAL.has(now.status))) result.push({kind:'score',key:'score:'+now.homeScore+':'+now.awayScore,title:'Score update',body:now.home.name+' '+now.homeScore+' – '+now.awayScore+' '+now.away.name});
- if(!FINAL.has(prev.status)&&FINAL.has(now.status))result.push({kind:'final',key:'final',title:'Full time',body:now.home.name+' '+(now.homeScore??'–')+' – '+(now.awayScore??'–')+' '+now.away.name});
+ if(['SCHEDULED','TIMED'].includes(prev.status)&&now.status==='IN_PLAY') result.push({kind:'kickoff',key:'kickoff',title:'Kickoff',body:now.home.name+' vs '+now.away.name+' is underway.'});
+ if(LIVE.has(prev.status)&&LIVE.has(now.status)&&[now.homeScore,now.awayScore,prev.homeScore,prev.awayScore].every(v=>Number.isSafeInteger(v)&&v>=0)&&now.homeScore>=prev.homeScore&&now.awayScore>=prev.awayScore&&(now.homeScore>prev.homeScore||now.awayScore>prev.awayScore)) result.push({kind:'score',key:'score:'+now.homeScore+':'+now.awayScore,title:'Score update',body:now.home.name+' '+now.homeScore+' – '+now.awayScore+' '+now.away.name});
+ if(LIVE.has(prev.status)&&now.status==='FINISHED'&&[now.homeScore,now.awayScore].every(v=>Number.isSafeInteger(v)&&v>=0))result.push({kind:'final',key:'final',title:'Full time',body:now.home.name+' '+(now.homeScore??'–')+' – '+(now.awayScore??'–')+' '+now.away.name});
  return result;
 }
 export class Provider {

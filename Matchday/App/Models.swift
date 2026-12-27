@@ -1,6 +1,6 @@
 import Foundation
 
-/// Only football has an authorized provider now. Other sports are reserved for future adapters.
+/// Sport identifiers are stable; availability is supplied by the gateway capabilities response.
 enum SportKind: String, CaseIterable, Identifiable, Codable {
     case football, basketball, tennis, baseball, iceHockey, americanFootball
     var id: String { rawValue }
@@ -24,7 +24,6 @@ enum SportKind: String, CaseIterable, Identifiable, Codable {
         case .americanFootball: "football"
         }
     }
-    var available: Bool { self == .football }
     var leagueTitle: String {
         switch self {
         case .basketball: "NBA"
@@ -39,12 +38,16 @@ struct FootballTeam: Codable, Hashable, Identifiable {
     let id: Int
     let name: String
     let code: String
+    var officialMedia:OfficialMedia?=nil
     var initials: String { code.isEmpty ? String(name.prefix(3)).uppercased() : code }
+    var withoutMedia:Self{.init(id:id,name:name,code:code)}
 }
 struct FootballCompetition: Codable, Hashable, Identifiable {
     let code: String
     let name: String
+    var officialMedia:OfficialMedia?=nil
     var id: String { code }
+    var withoutMedia:Self{.init(code:code,name:name)}
     var region: String {
         switch code {
         case "PL", "ELC": "England"
@@ -102,6 +105,7 @@ struct FootballMatch: Codable, Hashable, Identifiable {
         }
     }
     func involves(_ ids: Set<Int>) -> Bool { ids.contains(home.id) || ids.contains(away.id) }
+    var withoutMedia:Self{.init(id:id,utcDate:utcDate,status:status,competition:competition.withoutMedia,home:home.withoutMedia,away:away.withoutMedia,homeScore:homeScore,awayScore:awayScore)}
 }
 struct MatchEnvelope: Codable {
     let matches: [FootballMatch]
@@ -122,6 +126,7 @@ struct Standing: Codable, Identifiable {
 }
 struct StandingsEnvelope: Codable {
     let standings: [Standing]
+    var competitionMedia:OfficialMedia?=nil
     let updatedAt: Date
     let dataMode: String
     let stale: Bool
@@ -157,6 +162,11 @@ enum MatchDate {
     static func key(_ date: Date) -> String {
         let f=DateFormatter(); f.calendar=calendar; f.locale=Locale(identifier:"en_US_POSIX"); f.timeZone=calendar.timeZone; f.dateFormat="yyyy-MM-dd"; return f.string(from:date)
     }
+    static func parse(_ value:String)->Date?{
+        let f=DateFormatter();f.calendar=calendar;f.locale=Locale(identifier:"en_US_POSIX");f.timeZone=calendar.timeZone;f.dateFormat="yyyy-MM-dd";f.isLenient=false
+        guard let date=f.date(from:value),key(date)==value else{return nil}
+        return date
+    }
     static func shifted(_ date: Date, _ days: Int) -> Date {
         calendar.date(byAdding: .day, value: days, to: date) ?? date
     }
@@ -172,7 +182,9 @@ struct SportParticipant: Codable, Hashable, Identifiable {
     let id:String
     let name:String
     let code:String
+    var officialMedia:OfficialMedia?=nil
     var initials:String {code.isEmpty ? String(name.prefix(3)).uppercased():code}
+    var withoutMedia:Self{.init(id:id,name:name,code:code)}
 }
 struct SportGame: Codable, Hashable, Identifiable {
     let id:String
@@ -187,9 +199,11 @@ struct SportGame: Codable, Hashable, Identifiable {
     let homeScore:Int?
     let awayScore:Int?
     let venue:String?
+    var competitionMedia:OfficialMedia?=nil
     var isInPlay:Bool {status=="in_progress"}
     var isFinal:Bool {status=="final"}
     var isScheduled:Bool {status=="scheduled"}
+    var withoutMedia:Self{.init(id:id,sport:sport,league:league,startsAt:startsAt,scheduleDate:scheduleDate,status:status,detail:detail,home:home.withoutMedia,away:away.withoutMedia,homeScore:homeScore,awayScore:awayScore,venue:venue)}
     var statusLabel:String {
         switch status {
         case "in_progress": detail ?? "In play"
@@ -255,6 +269,7 @@ struct PitchPlayer:Codable,Identifiable {
     let y:Double?
     let status:String?
     let stats:[PitchPlayerStat]
+    var officialMedia:OfficialMedia?=nil
 }
 struct PitchPlayerStat:Codable,Identifiable {
     let title:String
@@ -304,6 +319,7 @@ struct SquadPlayer:Codable,Identifiable {
     let name:String
     let position:String?
     let nationality:String?
+    var officialMedia:OfficialMedia?=nil
 }
 struct SportTeamProfile:Codable,Identifiable,Hashable {
     let id:String
@@ -312,7 +328,8 @@ struct SportTeamProfile:Codable,Identifiable,Hashable {
     let region:String?
     let conference:String?
     let division:String?
-    var participant:SportParticipant{.init(id:id,name:name,code:code)}
+    var officialMedia:OfficialMedia?=nil
+    var participant:SportParticipant{.init(id:id,name:name,code:code,officialMedia:officialMedia)}
 }
 struct SportTeamDirectory:Codable {
     let teams:[SportTeamProfile]
@@ -320,6 +337,7 @@ struct SportTeamDirectory:Codable {
     let stale:Bool
     let provider:String
     let standingsAvailable:Bool
+    var competitionMedia:OfficialMedia?=nil
 }
 
 // Optional editorial enrichment never substitutes for live match data.
@@ -376,4 +394,48 @@ struct ProfileEnrichment:Codable {
     let achievements:[ProfileAchievement]
     let partial:Bool?
     let updatedAt:Date?
+}
+
+struct OfficialMedia:Codable,Hashable {
+    let url:String
+    let sourceUrl:String
+    let title:String
+    let credit:String
+    let validFrom:String
+    let validUntil:String
+    let provider:String
+    let sport:String
+    let kind:String
+    let entityId:String
+    let teamId:String?
+    let season:String?
+    let official:Bool
+    var imageURL:URL?{
+        let today=MatchDate.key(Date())
+        guard official,validFrom<=today,today<=validUntil,MatchDate.parse(validFrom) != nil,MatchDate.parse(validUntil) != nil,
+              let u=URL(string:url),u.scheme=="https",u.host != nil,u.user==nil,u.password==nil,u.query==nil,u.fragment==nil,
+              ["png","jpg","jpeg","webp"].contains(u.pathExtension.lowercased()) else{return nil}
+        return u
+    }
+    var creditURL:URL?{
+        guard let u=URL(string:sourceUrl),u.scheme=="https",u.host != nil,u.user==nil,u.password==nil else{return nil};return u
+    }
+}
+struct FootballLiveScore:Codable,Hashable,Identifiable {
+    let matchId:Int
+    let status:String
+    let clock:String?
+    let homeScore:Int
+    let awayScore:Int
+    let sourceFetchedAt:Date
+    let live:Bool
+    var id:Int{matchId}
+    func isFresh(now:Date=Date())->Bool{
+        let age=now.timeIntervalSince(sourceFetchedAt)
+        return age>=(-10)&&age<=90&&(live||status=="FINISHED")
+    }
+}
+struct FootballLiveOverlayEnvelope:Codable {
+    let snapshots:[FootballLiveScore]
+    let partial:Bool
 }
