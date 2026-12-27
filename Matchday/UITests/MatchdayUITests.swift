@@ -125,7 +125,9 @@ final class MatchdayUITests: XCTestCase {
         let player=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "player-profile-")).firstMatch
         XCTAssertTrue(player.waitForExistence(timeout:10));player.tap()
         XCTAssertTrue(app.navigationBars["Player profile"].waitForExistence(timeout:10))
-        XCTAssertTrue(app.staticTexts["Match statistics"].exists)
+        let stats=app.staticTexts["Match statistics"]
+        if !stats.exists{app.swipeUp()}
+        XCTAssertTrue(stats.waitForExistence(timeout:10))
         let playerShot=XCTAttachment(screenshot:app.screenshot());playerShot.name="Verified soccer player profile";playerShot.lifetime = .keepAlways;add(playerShot)
     }
     func testVerifiedFootballLiveSnapshot() throws {
@@ -150,23 +152,30 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(club.waitForExistence(timeout:10));club.tap()
         XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["club-profile-follow"].exists)
-        XCTAssertTrue(app.staticTexts["Country"].waitForExistence(timeout:45))
+        let country=app.staticTexts["Country"]
+        if !country.waitForExistence(timeout:12){app.swipeUp()}
+        XCTAssertTrue(country.waitForExistence(timeout:45))
         let clubShot=XCTAttachment(screenshot:app.screenshot());clubShot.name="Verified soccer club profile";clubShot.lifetime = .keepAlways;add(clubShot)
         app.navigationBars["Team profile"].buttons.firstMatch.tap()
         app.buttons["Choose sport"].tap()
         XCTAssertTrue(app.buttons["choose-sport-basketball"].waitForExistence(timeout:25))
         app.buttons["choose-sport-basketball"].tap()
         XCTAssertTrue(app.navigationBars["NBA Tables"].waitForExistence(timeout:20))
-        XCTAssertTrue(app.staticTexts["Standings unavailable"].exists)
+        let noTable=app.staticTexts["Standings unavailable"]
+        if !noTable.exists{app.swipeUp()}
+        XCTAssertTrue(noTable.waitForExistence(timeout:15))
         XCTAssertFalse(app.staticTexts["PTS"].exists)
         let teams=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH %@", "directory-team-basketball:"))
+        if !teams.firstMatch.waitForExistence(timeout:15){app.swipeUp()}
         XCTAssertTrue(teams.firstMatch.waitForExistence(timeout:45))
         let compShot=XCTAttachment(screenshot:app.screenshot());compShot.name="Sport-synchronized NBA competition profile";compShot.lifetime = .keepAlways;add(compShot)
         if !teams.firstMatch.isHittable{app.swipeUp()}
         teams.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
         XCTAssertTrue(app.buttons["sports-profile-follow"].exists)
-        XCTAssertTrue(app.staticTexts["Conference / league"].waitForExistence(timeout:10))
+        let conference=app.staticTexts["Conference / league"]
+        if !conference.waitForExistence(timeout:5){app.swipeUp()}
+        XCTAssertTrue(conference.waitForExistence(timeout:10))
         let shot=XCTAttachment(screenshot:app.screenshot());shot.name="Real NBA team profile";shot.lifetime = .keepAlways;add(shot)
         app.tabBars.buttons["Following"].tap()
         XCTAssertTrue(app.staticTexts["NBA following"].waitForExistence(timeout:15))
@@ -181,5 +190,24 @@ final class MatchdayUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["PTS"].waitForExistence(timeout:110))
         app.tabBars.buttons["Following"].tap()
         XCTAssertTrue(app.staticTexts["Football following"].waitForExistence(timeout:10))
+    }
+    func testVerifiedEditorialPhotoAndClubHonours() throws {
+        let app=XCUIApplication();app.launchArguments=[];app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        let match=app.descendants(matching:.any)["match-560706"].firstMatch
+        guard match.waitForExistence(timeout:10) else{throw XCTSkip("Verified Dec 27 fixture is not on the scoreboard")}
+        match.tap()
+        XCTAssertTrue(app.buttons["home-team-profile"].waitForExistence(timeout:10))
+        app.buttons["home-team-profile"].tap()
+        XCTAssertTrue(app.navigationBars["Team profile"].waitForExistence(timeout:10))
+        let credit=app.descendants(matching:.any)["profile-photo-credit"].firstMatch
+        XCTAssertTrue(credit.waitForExistence(timeout:85),"A real, attributed club photo should load")
+        let photo=app.descendants(matching:.any)["profile-editorial-photo"].firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout:30),"Real image bytes must render")
+        let imageShot=XCTAttachment(screenshot:app.screenshot());imageShot.name="Licensed Coventry stadium photo";imageShot.lifetime = .keepAlways;add(imageShot)
+        let achievement=app.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS[c] %@", "FA Cup")).firstMatch
+        for _ in 0..<5 where !achievement.isHittable {app.swipeUp()}
+        XCTAssertTrue(achievement.waitForExistence(timeout:30),"Source-backed FA Cup achievement should appear")
+        let honoursShot=XCTAttachment(screenshot:app.screenshot());honoursShot.name="Source-linked Coventry honours";honoursShot.lifetime = .keepAlways;add(honoursShot)
     }
 }

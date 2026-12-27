@@ -252,3 +252,29 @@ import Combine
         return match.isLive||data?.live==true||(since>=(-30*60)&&since<=3*3600)
     }
 }
+
+@MainActor final class ProfileEnrichmentStore:ObservableObject {
+    @Published private(set) var data:ProfileEnrichment?
+    @Published private(set) var loading=false
+    @Published private(set) var error:String?
+    private var generation=UUID()
+    private var lastQuery:ProfileEnrichmentQuery?
+    func load(_ query:ProfileEnrichmentQuery,force:Bool=false) async {
+        #if DEBUG
+        if DemoFixtures.enabled{return}
+        #endif
+        if !force,query==lastQuery,data != nil{return}
+        let id=UUID();generation=id;loading=true;error=nil
+        if lastQuery != query{data=nil}
+        lastQuery=query
+        defer{if generation==id{loading=false}}
+        do{
+            let result=try await FootballAPI().profileEnrichment(query)
+            guard generation==id,!Task.isCancelled else{return}
+            data=result
+        }catch{
+            guard generation==id,!Task.isCancelled else{return}
+            self.error="Media or honours are temporarily unavailable."
+        }
+    }
+}

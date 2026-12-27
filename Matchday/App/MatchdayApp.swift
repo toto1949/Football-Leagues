@@ -759,6 +759,8 @@ struct SettingsView:View {
             Section("Data and privacy"){
                 Text("Club favorites, pinned competitions and saved matches and sports games are stored on your device. If you opt into live alerts, your device token and followed club IDs are stored on the alert server. Turning alerts off removes that subscription.")
                 Text("Football scores are delayed on the current plan. NBA, NFL and MLB use best-effort updates when available; no real-time push alerts for these leagues.")
+                Text("Optional profile photographs are requested from Wikimedia Commons and credited with their individual licenses. Official logos are not included. Honours use selected sourced records and may be incomplete.")
+                Link("Wikidata and Wikimedia Commons",destination:URL(string:"https://www.wikidata.org/wiki/Wikidata:Licensing")!)
                 Link("Football data provided by the Football-Data.org API",destination:URL(string:"https://www.football-data.org")!)
                 Link("Other sports data: BALLDONTLIE",destination:URL(string:"https://www.balldontlie.io")!)
                 if let url=URL(string:Bundle.main.object(forInfoDictionaryKey:"FOOTBALL_PRIVACY_URL") as? String ?? ""),url.scheme=="https"{Link("Privacy policy",destination:url)}
@@ -788,16 +790,76 @@ struct ProfileHeader:View {
     let subtitle:String
     let icon:String
     var abbreviation:String?=nil
+    var photo:LicensedProfilePhoto?=nil
+    var photoLoading=false
     var body:some View{
         VStack(spacing:10){
-            ZStack{
-                RoundedRectangle(cornerRadius:20).fill(Theme.accent.opacity(0.12)).frame(width:80,height:80)
-                if let abbreviation{Text(abbreviation).font(.title2.bold()).foregroundStyle(Theme.accent).lineLimit(1).minimumScaleFactor(0.5)}
-                else{Image(systemName:icon).font(.system(size:34,weight:.medium)).foregroundStyle(Theme.accent)}
-            }.accessibilityHidden(true)
+            if let photo,let url=photo.imageURL{
+                AsyncImage(url:url){phase in
+                    switch phase{
+                    case .success(let picture):
+                        picture.resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:235)
+                            .accessibilityLabel("Editorial photo of "+name).accessibilityIdentifier("profile-editorial-photo")
+                    case .empty:placeholder.overlay(alignment:.bottomTrailing){ProgressView().controlSize(.small)}
+                    case .failure:placeholder
+                    @unknown default:placeholder
+                    }
+                }.frame(maxWidth:.infinity)
+                VStack(spacing:3){
+                    if let source=photo.creditURL{Link("Photo: "+photo.author,destination:source).accessibilityIdentifier("profile-photo-credit")}
+                    else{Text("Photo: "+photo.author)}
+                    if let terms=photo.termsURL{Link(photo.license,destination:terms)}else{Text(photo.license)}
+                    Text("Wikimedia Commons · "+photo.title).lineLimit(2)
+                }.font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }else{
+                placeholder
+                if photoLoading{ProgressView().controlSize(.small).accessibilityLabel("Loading verified photo")}
+            }
             Text(name).font(.title2.bold()).multilineTextAlignment(.center)
             Text(subtitle).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }.frame(maxWidth:.infinity).padding(18).background(Theme.panel,in:RoundedRectangle(cornerRadius:18))
+    }
+    private var placeholder:some View{
+        ZStack{
+            RoundedRectangle(cornerRadius:20).fill(Theme.accent.opacity(0.12)).frame(width:80,height:80)
+            if let abbreviation{Text(abbreviation).font(.title2.bold()).foregroundStyle(Theme.accent).lineLimit(1).minimumScaleFactor(0.5)}
+            else{Image(systemName:icon).font(.system(size:34,weight:.medium)).foregroundStyle(Theme.accent)}
+        }.accessibilityHidden(true)
+    }
+}
+struct ProfileHonours:View{
+    @ObservedObject var enrichment:ProfileEnrichmentStore
+    let player:Bool
+    var retry:()->Void
+    @State private var expanded=false
+    var body:some View{
+        VStack(alignment:.leading,spacing:10){
+            Label(player ? "Player achievements":"Honours & achievements",systemImage:"trophy.fill")
+                .font(.headline).foregroundStyle(Theme.accent).accessibilityIdentifier("profile-achievements-heading")
+            if enrichment.loading && enrichment.data==nil{
+                ProgressView("Checking recorded honours…").frame(maxWidth:.infinity).padding(16)
+            }else if let data=enrichment.data,!data.achievements.isEmpty{
+                ForEach(Array(data.achievements.prefix(expanded ? data.achievements.count:5))){record in
+                    if let url=record.link{
+                        Link(destination:url){honourRow(record)}.buttonStyle(.plain)
+                    }else{honourRow(record)}
+                }
+                if data.achievements.count>5{Button(expanded ? "Show fewer":"Show more recorded honours"){expanded.toggle()}.font(.subheadline.weight(.semibold))}
+                Text(data.partial==true ? "Selected records; some sources are temporarily unavailable.":"Selected verified records, not a complete trophy count. Tap a record to view its source.").font(.caption).foregroundStyle(.secondary)
+            }else{
+                Text(enrichment.error != nil ? "Achievement records are temporarily unavailable." : "No verified achievement records are available for this profile yet.").font(.subheadline).foregroundStyle(.secondary)
+                if enrichment.error != nil{Button("Retry achievements",action:retry).font(.caption.weight(.semibold))}
+            }
+        }.padding(14).frame(maxWidth:.infinity,alignment:.leading).background(Theme.panel,in:RoundedRectangle(cornerRadius:14))
+    }
+    private func honourRow(_ record:ProfileAchievement)->some View{
+        HStack(alignment:.top,spacing:12){
+            Image(systemName:player ? "medal.fill":"trophy.fill").foregroundStyle(.orange).font(.title3).frame(width:30,height:30)
+            VStack(alignment:.leading,spacing:4){Text(record.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                if let period=record.period{Text(period).font(.caption).foregroundStyle(.secondary)}
+                Text(record.source).font(.caption2).foregroundStyle(.secondary)}
+            Spacer();Image(systemName:"arrow.up.right").font(.caption2).foregroundStyle(.secondary)
+        }.padding(.vertical,8).accessibilityElement(children:.combine)
     }
 }
 struct ProfileFact:View {
@@ -824,7 +886,9 @@ struct StandingRowView:View{
 }
 struct FootballCompetitionProfileView:View {
     @EnvironmentObject private var store:MatchdayStore
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     let competition:FootballCompetition
+    private var enrichmentQuery:ProfileEnrichmentQuery{.competition(.football,code:competition.code)}
     @State private var table:StandingsEnvelope?
     @State private var loading=false
     @State private var error:String?
@@ -835,7 +899,7 @@ struct FootballCompetitionProfileView:View {
     }
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:competition.name,subtitle:competition.region+" · Football",icon:"trophy.fill")
+            ProfileHeader(name:competition.name,subtitle:competition.region+" · Football",icon:"trophy.fill",photo:enrichment.data?.image,photoLoading:enrichment.loading)
             Button{store.togglePin(competition)}label:{Label(store.isPinned(competition) ? "Competition pinned":"Pin competition",systemImage:store.isPinned(competition) ? "pin.fill":"pin").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
             Text("Standings").font(.headline)
             tableSection
@@ -851,7 +915,7 @@ struct FootballCompetitionProfileView:View {
             }
             Text("Football data: Football-Data.org").font(.caption2).foregroundStyle(.secondary)
         }.padding()}.background(Theme.dark.ignoresSafeArea())
-            .navigationTitle("Competition profile").navigationBarTitleDisplayMode(.inline).task(id:competition.code){await load()}.refreshable{await load()}
+            .navigationTitle("Competition profile").navigationBarTitleDisplayMode(.inline).task(id:competition.code){await load()}.task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}.refreshable{await load();await enrichment.load(enrichmentQuery,force:true)}
     }
     @ViewBuilder private var tableSection:some View {
         if loading{ProgressView("Loading standings…").frame(maxWidth:.infinity).padding()}
@@ -873,7 +937,9 @@ struct FootballCompetitionProfileView:View {
 }
 struct FootballTeamProfileView:View {
     @EnvironmentObject private var store:MatchdayStore
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     let team:FootballTeam
+    private var enrichmentQuery:ProfileEnrichmentQuery{.club(team.name)}
     let competition:FootballCompetition?
     var standing:Standing?=nil
     @State private var profile:ClubProfileEnvelope?
@@ -882,7 +948,7 @@ struct FootballTeamProfileView:View {
     private var games:[FootballMatch]{store.matches.filter{$0.involves([team.id])}}
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:profile?.name ?? team.name,subtitle:profile?.region ?? competition?.name ?? "Football",icon:"sportscourt",abbreviation:team.initials)
+            ProfileHeader(name:profile?.name ?? team.name,subtitle:profile?.region ?? competition?.name ?? "Football",icon:"sportscourt",abbreviation:team.initials,photo:enrichment.data?.image,photoLoading:enrichment.loading)
             Button{store.toggle(team)}label:{Label(store.favoriteIDs.contains(team.id) ? "Following team":"Follow team",systemImage:store.favoriteIDs.contains(team.id) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).accessibilityIdentifier("club-profile-follow")
             if loading{ProgressView("Loading team profile…").frame(maxWidth:.infinity)}
             if let error{Text(error).font(.footnote).foregroundStyle(.secondary);Button("Retry team details"){Task{await load()}}}
@@ -899,6 +965,7 @@ struct FootballTeamProfileView:View {
                 ProfileFact(title:"Won / Drawn / Lost",value:"\\(standing.won) / \\(standing.draw) / \\(standing.lost)")
                 ProfileFact(title:"Points",value:String(standing.points))
             }
+            ProfileHonours(enrichment:enrichment,player:false,retry:{Task{await enrichment.load(enrichmentQuery,force:true)}})
             Text("Competitions").font(.headline)
             let competitions=profile?.competitions.isEmpty==false ? (profile?.competitions ?? []):competition.map{[$0]} ?? []
             if competitions.isEmpty{Text("Competition details not available.").foregroundStyle(.secondary)}
@@ -913,7 +980,7 @@ struct FootballTeamProfileView:View {
                 ForEach(squad){player in NavigationLink{SquadPlayerProfileView(player:player,team:team.name)}label:{HStack{VStack(alignment:.leading){Text(player.name).fontWeight(.medium);if let position=player.position{Text(position).font(.caption).foregroundStyle(.secondary)}};Spacer();Image(systemName:"chevron.right").font(.caption)}.padding(12).background(Theme.panel,in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)}
             }else if !loading{Text("Squad details are available when supplied by the data provider. Open a match to see confirmed lineups.").font(.caption).foregroundStyle(.secondary)}
             Text("Club data: Football-Data.org").font(.caption2).foregroundStyle(.secondary)
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Team profile").navigationBarTitleDisplayMode(.inline).task(id:team.id){await load()}.refreshable{await load()}
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Team profile").navigationBarTitleDisplayMode(.inline).task(id:team.id){await load()}.task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}.refreshable{await load();await enrichment.load(enrichmentQuery,force:true)}
     }
     private func load() async {
         guard store.dataMode != "demo" else{return}
@@ -923,21 +990,26 @@ struct FootballTeamProfileView:View {
     }
 }
 struct SquadPlayerProfileView:View {
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     let player:SquadPlayer;let team:String
+    private var enrichmentQuery:ProfileEnrichmentQuery{.player(player.name,team:team)}
     var body:some View{
         ScrollView{VStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:player.name,subtitle:team,icon:"person.crop.circle")
+            ProfileHeader(name:player.name,subtitle:team,icon:"person.crop.circle",photo:enrichment.data?.image,photoLoading:enrichment.loading)
             if let position=player.position{ProfileFact(title:"Position",value:position)}
             if let nationality=player.nationality{ProfileFact(title:"Nationality",value:nationality)}
+            ProfileHonours(enrichment:enrichment,player:true,retry:{Task{await enrichment.load(enrichmentQuery,force:true)}})
             Text("Squad information from Football-Data.org. Open an individual match for available match statistics.").font(.caption).foregroundStyle(.secondary)
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline)
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline).task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}
     }
 }
 struct PlayerMatchProfileView:View {
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     let player:PitchPlayer;let team:String
+    private var enrichmentQuery:ProfileEnrichmentQuery{.player(player.name,team:team)}
     var body:some View{
         ScrollView{VStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:player.name,subtitle:team+" · Football",icon:"person.crop.circle",abbreviation:player.number)
+            ProfileHeader(name:player.name,subtitle:team+" · Football",icon:"person.crop.circle",abbreviation:player.number,photo:enrichment.data?.image,photoLoading:enrichment.loading)
             if let number=player.number{ProfileFact(title:"Shirt number",value:number)}
             if player.captain{ProfileFact(title:"Role",value:"Captain")}
             if let status=player.status{ProfileFact(title:"Match status",value:status.replacingOccurrences(of:"_",with:" ").capitalized)}
@@ -945,14 +1017,17 @@ struct PlayerMatchProfileView:View {
             if player.stats.isEmpty{EmptyPanel(icon:"chart.bar",title:"Not available yet",detail:"Player statistics are shown when published by PitchAPI.")}
             ForEach(player.stats){stat in ProfileFact(title:stat.title,value:stat.value)}
             Text("PitchAPI · stats for this match, not season totals.").font(.caption).foregroundStyle(.secondary)
-        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline)
+            ProfileHonours(enrichment:enrichment,player:true,retry:{Task{await enrichment.load(enrichmentQuery,force:true)}})
+        }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Player profile").navigationBarTitleDisplayMode(.inline).task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}
     }
 }
 struct SportCompetitionProfileView:View {
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     @EnvironmentObject private var multi:MultiSportsStore
     @EnvironmentObject private var store:MatchdayStore
     let sport:SportKind
     var root=false
+    private var enrichmentQuery:ProfileEnrichmentQuery{.competition(sport)}
     @State private var query=""
     @State private var includeArchive=false
     private var directory:SportTeamDirectory?{multi.directories[sport]}
@@ -967,7 +1042,7 @@ struct SportCompetitionProfileView:View {
     }
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:sport.leagueTitle,subtitle:sport.title+" · United States",icon:sport.icon)
+            ProfileHeader(name:sport.leagueTitle,subtitle:sport.title+" · United States",icon:sport.icon,photo:enrichment.data?.image,photoLoading:enrichment.loading)
             Button{multi.togglePin(sport)}label:{Label(multi.pinnedSports.contains(sport) ? "Competition pinned":"Pin competition",systemImage:multi.pinnedSports.contains(sport) ? "pin.fill":"pin").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent)
             if root{EmptyPanel(icon:"list.number",title:"Standings unavailable",detail:"The current BALLDONTLIE free plan provides games and team directories, not official "+sport.leagueTitle+" standings.")}
             HStack{Text(sport.leagueTitle+" teams").font(.headline);Spacer();if directory != nil{Text(String(displayedTeams.count)).font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)}}
@@ -994,18 +1069,20 @@ struct SportCompetitionProfileView:View {
             }
             Text("Sports data: BALLDONTLIE. Team directory is not a league ranking.").font(.caption2).foregroundStyle(.secondary)
         }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle(root ? sport.leagueTitle+" Tables":"Competition profile")
-            .navigationBarTitleDisplayMode(.inline).task(id:sport){await multi.loadDirectory(sport)}.refreshable{await multi.loadDirectory(sport,force:true)}
+            .navigationBarTitleDisplayMode(.inline).task(id:sport){await multi.loadDirectory(sport)}.task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}.refreshable{await multi.loadDirectory(sport,force:true);await enrichment.load(enrichmentQuery,force:true)}
     }
 }
 struct SportTeamProfileView:View{
+    @StateObject private var enrichment=ProfileEnrichmentStore()
     @EnvironmentObject private var multi:MultiSportsStore
     let team:SportParticipant
     let sport:SportKind
+    private var enrichmentQuery:ProfileEnrichmentQuery{.club(team.name,sport:sport)}
     private var metadata:SportTeamProfile?{multi.directories[sport]?.teams.first(where:{$0.id==team.id})}
     private var games:[SportGame]{multi.games.filter{$0.sport==sport&&($0.home.id==team.id||$0.away.id==team.id)}}
     var body:some View{
         ScrollView{LazyVStack(alignment:.leading,spacing:12){
-            ProfileHeader(name:team.name,subtitle:sport.leagueTitle+" · "+sport.title,icon:sport.icon,abbreviation:team.initials)
+            ProfileHeader(name:team.name,subtitle:sport.leagueTitle+" · "+sport.title,icon:sport.icon,abbreviation:team.initials,photo:enrichment.data?.image,photoLoading:enrichment.loading)
             Button{multi.toggleFollow(team)}label:{Label(multi.isFollowing(team) ? "Following team":"Follow team",systemImage:multi.isFollowing(team) ? "star.fill":"star").frame(maxWidth:.infinity)}.buttonStyle(.borderedProminent).accessibilityIdentifier("sports-profile-follow")
             if let metadata{
                 if let region=metadata.region{ProfileFact(title:"Location",value:region)}
@@ -1013,12 +1090,13 @@ struct SportTeamProfileView:View{
                 if let division=metadata.division{ProfileFact(title:"Division",value:division)}
             }else if multi.directoryLoading.contains(sport){ProgressView("Loading team details…").frame(maxWidth:.infinity)}
             else if let error=multi.directoryErrors[sport]{Text(error).font(.caption).foregroundStyle(.secondary);Button("Retry team details"){Task{await multi.loadDirectory(sport,force:true)}}}
+            ProfileHonours(enrichment:enrichment,player:false,retry:{Task{await enrichment.load(enrichmentQuery,force:true)}})
             NavigationLink{SportCompetitionProfileView(sport:sport)}label:{HStack{Label(sport.leagueTitle,systemImage:"trophy");Spacer();Image(systemName:"chevron.right")}.padding().background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}.buttonStyle(.plain)
             Text("Selected day's games").font(.headline)
             if games.isEmpty{Text("No games on the selected date.").foregroundStyle(.secondary)}
             ForEach(games){game in NavigationLink{SportGameDetail(game:game)}label:{SportGameRow(game:game)}.buttonStyle(.plain).background(Theme.panel,in:RoundedRectangle(cornerRadius:12))}
             Text("Team data: BALLDONTLIE. League standings and extended player stats are not on the current free plan.").font(.caption2).foregroundStyle(.secondary)
         }.padding()}.background(Theme.dark.ignoresSafeArea()).navigationTitle("Team profile").navigationBarTitleDisplayMode(.inline)
-            .task(id:sport){await multi.loadDirectory(sport)}
+            .task(id:sport){await multi.loadDirectory(sport)}.task(id:enrichmentQuery){await enrichment.load(enrichmentQuery)}
     }
 }

@@ -321,3 +321,59 @@ struct SportTeamDirectory:Codable {
     let provider:String
     let standingsAvailable:Bool
 }
+
+// Optional editorial enrichment never substitutes for live match data.
+struct ProfileEnrichmentQuery:Hashable {
+    let kind:String
+    let sport:SportKind
+    var name:String=""
+    var team:String=""
+    var code:String=""
+    static func club(_ name:String,sport:SportKind = .football)->Self{.init(kind:"team",sport:sport,name:name)}
+    static func player(_ name:String,team:String)->Self{.init(kind:"player",sport:.football,name:name,team:team)}
+    static func competition(_ sport:SportKind,code:String="")->Self{.init(kind:"competition",sport:sport,code:code)}
+}
+struct LicensedProfilePhoto:Codable {
+    let url:String
+    let title:String
+    let author:String
+    let license:String
+    let licenseUrl:String?
+    let sourceUrl:String
+    var imageURL:URL? {
+        guard let u=URL(string:url),u.scheme=="https",let host=u.host,
+              ["upload.wikimedia.org","thumb.wikimedia.org"].contains(host),u.path.hasPrefix("/wikipedia/commons/"),u.user==nil,u.password==nil else{return nil}
+        return u
+    }
+    var creditURL:URL? {
+        guard let u=URL(string:sourceUrl),u.scheme=="https",u.host=="commons.wikimedia.org",u.path.hasPrefix("/wiki/File:") else{return nil}
+        return u
+    }
+    var termsURL:URL? {
+        guard let licenseUrl,let u=URL(string:licenseUrl),u.scheme=="https",u.host=="creativecommons.org" else{return nil}
+        return u
+    }
+}
+struct ProfileAchievement:Codable,Identifiable {
+    let id:String
+    let title:String
+    let period:String?
+    let sourceUrl:String
+    let source:String
+    let kind:String
+    var link:URL?{
+        guard let u=URL(string:sourceUrl),u.scheme=="https",u.host != nil,u.user==nil,u.password==nil else{return nil}
+        return u
+    }
+}
+struct ProfileEnrichment:Codable {
+    let available:Bool
+    let reason:String?
+    let entityId:String?
+    let source:String
+    let sourceUrl:String?
+    let image:LicensedProfilePhoto?
+    let achievements:[ProfileAchievement]
+    let partial:Bool?
+    let updatedAt:Date?
+}

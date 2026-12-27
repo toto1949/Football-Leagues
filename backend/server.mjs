@@ -3,9 +3,11 @@ import {Provider,validDate} from './football.mjs';
 import {PushStore,apnsSender} from './push.mjs';
 import {MultiSportsProvider} from './multi-sports.mjs';
 import {PitchProvider} from './pitch.mjs';
+import {ProfileEnrichmentProvider} from './profile-enrichment.mjs';
 const provider=new Provider({token:process.env.FOOTBALL_DATA_TOKEN,mode:process.env.DATA_MODE,ttlMs:60000});
 const multi=new MultiSportsProvider({token:process.env.BDL_API_KEY,enabled:(process.env.BDL_ENABLED_SPORTS??'').split(',')});
 const pitch=new PitchProvider({token:process.env.PITCH_API_KEY});
+const enrichment=new ProfileEnrichmentProvider();
 const sender=apnsSender();const pushes=Boolean(sender&&provider.token&&provider.mode==='live');
 const db=pushes?new PushStore(process.env.PUSH_DB_PATH??'push.sqlite'):null;
 const buckets=new Map();
@@ -16,6 +18,7 @@ const server=http.createServer(async(req,res)=>{try{
  const url=new URL(req.url,'http://gateway'); const ip=req.socket.remoteAddress||'unknown',now=Date.now();
  const b=buckets.get(ip);if(b&&now<b.until){if(++b.count>180)return json(res,429,{error:'Too many requests'});} else {if(buckets.size>5000)buckets.clear();buckets.set(ip,{until:now+60000,count:1});}
  if(req.method==='GET'&&url.pathname==='/health')return json(res,200,{ok:true,configured:!!provider.token,dataMode:provider.mode,pushEnabled:pushes});
+ if(req.method==='GET'&&url.pathname==='/v2/profile-enrichment')return json(res,200,await enrichment.enrichment({kind:url.searchParams.get('kind'),sport:url.searchParams.get('sport'),name:url.searchParams.get('name')??'',team:url.searchParams.get('team')??'',code:url.searchParams.get('code')??''}));
  if(req.method==='GET'&&url.pathname==='/v2/sports')return json(res,200,multi.capabilities());
  if(req.method==='GET'&&/^\/v2\/sports\/[A-Za-z]+\/games$/.test(url.pathname))return json(res,200,await multi.games(url.pathname.split('/')[3],url.searchParams.get('date')));
  if(req.method==='GET'&&/^\/v2\/football\/[0-9]+\/details$/.test(url.pathname)){

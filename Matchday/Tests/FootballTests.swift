@@ -90,4 +90,15 @@ final class FootballTests:XCTestCase {
         XCTAssertEqual(directory.teams.first?.participant.id,"basketball:1")
         XCTAssertEqual(directory.teams.first?.conference,"East")
     }
+    func testEnrichmentDecodingRequiresTrustedPhotoHostAndShowsSource() throws {
+        let raw="""
+        {"available":true,"entityId":"Q99760796","source":"Wikidata / Wikimedia Commons","image":{"url":"https://upload.wikimedia.org/wikipedia/commons/9/9f/image.jpg","title":"Editorial portrait.jpg","author":"Photographer","license":"CC BY 4.0","licenseUrl":"https://creativecommons.org/licenses/by/4.0","sourceUrl":"https://commons.wikimedia.org/wiki/File:Editorial_portrait.jpg"},"achievements":[{"id":"official:1","title":"Example award","period":"2025","sourceUrl":"https://www.fifa.com/en/awards","source":"Official record","kind":"award"}],"partial":false,"updatedAt":"2026-12-27T18:00:00Z"}
+        """
+        let verified=try FootballAPI.decoder.decode(ProfileEnrichment.self,from:Data(raw.utf8))
+        XCTAssertNotNil(verified.image?.imageURL)
+        XCTAssertNotNil(verified.image?.termsURL)
+        XCTAssertEqual(verified.achievements.first?.source,"Official record")
+        let untrusted=try FootballAPI.decoder.decode(ProfileEnrichment.self,from:Data(raw.replacingOccurrences(of:"https://upload.wikimedia.org",with:"https://example.org").utf8))
+        XCTAssertNil(untrusted.image?.imageURL)
+    }
 }
