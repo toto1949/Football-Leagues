@@ -3,7 +3,7 @@ export const LIVE = new Set(['IN_PLAY','PAUSED','EXTRA_TIME','PENALTY_SHOOTOUT']
 export const FINAL = new Set(['FINISHED','AWARDED']);
 export const validDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v+'T00:00:00Z')) && new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 export function nextDay(date){const d=new Date(date+'T00:00:00Z'); d.setUTCDate(d.getUTCDate()+1); return d.toISOString().slice(0,10);}
-const team = t => ({id:t?.id ?? 0,name:t?.shortName ?? t?.name ?? 'TBD',code:t?.tla ?? ''});
+const team = t => ({id:t?.id ?? 0,name:t?.shortName ?? t?.name ?? 'TBD',code:t?.tla ?? '',fullName:t?.name??t?.shortName??'TBD'});
 export function normalizeMatch(m){
   return {id:m.id,utcDate:m.utcDate,status:m.status,competition:{code:m.competition?.code??'',name:m.competition?.name??'Competition'},home:team(m.homeTeam),away:team(m.awayTeam),homeScore:m.score?.fullTime?.home??null,awayScore:m.score?.fullTime?.away??null};
 }
