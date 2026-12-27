@@ -12,3 +12,7 @@ Open `Matchday.xcodeproj` in Xcode 26 or newer. The redesigned score feed groups
 Football uses Football-Data.org; NBA, NFL and MLB use BALLDONTLIE through the existing gateway only when enabled by its verified capabilities route. Games are grouped by provider schedule date and use namespaced IDs and nullable scores. The foreground scoreboard requests best-effort updates every 30 seconds for today; the gateway coalesces, caches and honors its provider quota. Football remains delayed until a live plan is configured. Tennis and hockey need separate authorized data plans. Other sports have local saved games, not unverified statistics or push subscriptions.
 
 Provider documentation: https://www.balldontlie.io/account/ and https://www.balldontlie.io/terms.
+
+## Soccer match center
+
+Optional server-side `PITCH_API_KEY` enriches the existing football-data.org fixture by matching the verified league ID, kickoff and both team names unambiguously. The match center shows confirmed lineup positions, substitutes, coach, timeline, team stats and player stats where available. For matches in play, a 15-second foreground refresh displays PitchAPI's best-effort live snapshot and actual provider fetch time. Delayed football-data.org match list remains intact, and the detail score falls back to that feed on stale or unavailable snapshots. No logos or photos are used; no paid stream, webhook or APNs changes.

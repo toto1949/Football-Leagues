@@ -8,7 +8,7 @@ Your selected favorite clubs, pinned competitions, saved match snapshots, appear
 
 ## Network requests
 
-The app contacts our HTTPS sports gateway to retrieve dates, game scores and football league tables; no account, location permission, contact access, advertising identifiers or in-app analytics are required. Network infrastructure may process IP addresses, request metadata and timestamps for security and operation. The gateway retrieves football data from Football-Data.org and other game scores from BALLDONTLIE using server-side credentials; it does not send your personal profile or favorites to these providers.
+The app contacts our HTTPS sports gateway to retrieve dates, game scores, football league tables and match details; no account, location permission, contact access, advertising identifiers or in-app analytics are required. Network infrastructure may process IP addresses, request metadata and timestamps for security and operation. The gateway retrieves football data from Football-Data.org additional match details from PitchAPI and other game scores from BALLDONTLIE using server-side credentials; it does not send your personal profile or favorites to these providers.
 
 ## Notifications
 

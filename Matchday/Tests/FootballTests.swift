@@ -50,4 +50,15 @@ final class FootballTests:XCTestCase {
         XCTAssertNil(result?.games.first?.homeScore)
         XCTAssertEqual(result?.games.first?.statusLabel,"Upcoming")
     }
+    func testPitchDetailsDecodeConfirmedLineupAndMissingStats() throws {
+        let raw="""
+        {"available":true,"matchId":12,"source":"PitchAPI","updatedAt":"2026-12-27T18:00:00Z","live":false,"stale":false,"status":"TIMED","lineups":{"home":{"formation":"4-3-3","confirmed":true,"coach":"Example Coach","starters":[{"id":"p_1","name":"Example Player","number":"9","captain":false,"x":0.7,"y":0.5,"status":null,"stats":[]}],"substitutes":[]},"away":null},"events":[],"stats":[],"partial":true}
+        """
+        let d=try FootballAPI.decoder.decode(FootballDetailEnvelope.self,from:Data(raw.utf8))
+        XCTAssertTrue(d.available)
+        XCTAssertEqual(d.lineups?.home?.starters.first?.x,0.7)
+        XCTAssertEqual(d.lineups?.home?.formation,"4-3-3")
+        XCTAssertNil(d.homeScore)
+        XCTAssertEqual(d.stats?.count,0)
+    }
 }

@@ -215,3 +215,74 @@ enum SportGameFilter:String,CaseIterable,Identifiable {
         switch self {case .all:true;case .inPlay:game.isInPlay;case .upcoming:game.isScheduled;case .finished:game.isFinal}
     }
 }
+
+struct FootballDetailEnvelope:Codable {
+    let available:Bool
+    let reason:String?
+    let source:String?
+    let matchId:Int?
+    let updatedAt:Date?
+    let live:Bool?
+    let stale:Bool?
+    let sourceFetchedAt:Date?
+    let sourceAgeSeconds:Int?
+    let status:String?
+    let clock:String?
+    let homeScore:Int?
+    let awayScore:Int?
+    let lineups:PitchLineups?
+    let events:[PitchEvent]?
+    let stats:[PitchTeamStat]?
+    let partial:Bool?
+}
+struct PitchLineups:Codable {
+    let home:PitchLineupSide?
+    let away:PitchLineupSide?
+}
+struct PitchLineupSide:Codable {
+    let formation:String?
+    let confirmed:Bool
+    let coach:String?
+    let starters:[PitchPlayer]
+    let substitutes:[PitchPlayer]
+}
+struct PitchPlayer:Codable,Identifiable {
+    let id:String
+    let name:String
+    let number:String?
+    let captain:Bool
+    let x:Double?
+    let y:Double?
+    let status:String?
+    let stats:[PitchPlayerStat]
+}
+struct PitchPlayerStat:Codable,Identifiable {
+    let title:String
+    let value:String
+    var id:String{title}
+}
+struct PitchTeamStat:Codable,Identifiable {
+    let id:String
+    let group:String
+    let title:String
+    let home:String?
+    let away:String?
+}
+struct PitchEvent:Codable,Identifiable {
+    let id:String
+    let type:String
+    let minute:Int?
+    let added:Int?
+    let side:String?
+    let player:String?
+    let playerIn:String?
+    let playerOut:String?
+    let assist:String?
+    let detail:String?
+    var title:String{type.replacingOccurrences(of:"_",with:" ").capitalized}
+    var timeLabel:String {
+        guard let minute else{return "–"}
+        if let added,added>0{return "\(minute)+\(added)'"}
+        return "\(minute)'"
+    }
+}

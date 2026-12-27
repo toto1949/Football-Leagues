@@ -185,3 +185,37 @@ import Combine
     }
     private func persist(){if let d=try? JSONEncoder().encode(saved){defaults.set(d,forKey:"otherSportSavedGames")}}
 }
+
+@MainActor final class FootballDetailStore:ObservableObject {
+    @Published private(set) var data:FootballDetailEnvelope?
+    @Published private(set) var loading=false
+    @Published private(set) var error:String?
+    private let api=FootballAPI()
+    private var generation=UUID()
+    func load(_ match:FootballMatch) async {
+        #if DEBUG
+        if DemoFixtures.enabled{return}
+        #endif
+        guard !loading else{return}
+        let id=UUID();generation=id;loading=true;error=nil
+        defer{if generation==id{loading=false}}
+        do{
+            let response=try await api.footballDetails(match)
+            guard generation==id,!Task.isCancelled else{return}
+            data=response
+        }catch{
+            guard generation==id,!Task.isCancelled else{return}
+            self.error=error.localizedDescription
+        }
+    }
+    var freshLive:Bool {
+        guard error==nil,let d=data,d.live==true,d.stale != true,
+              let fetched=d.sourceFetchedAt else{return false}
+        return Date().timeIntervalSince(fetched)<=90
+    }
+    func shouldRefresh(_ match:FootballMatch)->Bool {
+        if data?.status=="FINISHED" || match.isFinal{return false}
+        let since=Date().timeIntervalSince(match.utcDate)
+        return match.isLive||data?.live==true||(since>=(-30*60)&&since<=3*3600)
+    }
+}

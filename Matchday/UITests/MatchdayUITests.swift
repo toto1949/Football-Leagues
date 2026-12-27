@@ -101,4 +101,37 @@ final class MatchdayUITests: XCTestCase {
         app.buttons["choose-sport-football"].tap()
         XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
     }
+    func testVerifiedFootballLineupsAndStats() throws {
+        let app=XCUIApplication()
+        app.launchArguments=[]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        // The completed Coventry-Chelsea fixture was verified against both APIs on Dec 27.
+        // On other days, skip this data-dependent screenshot test rather than assert synthetic content.
+        let match=app.descendants(matching:.any)["match-560706"].firstMatch
+        guard match.waitForExistence(timeout:8) else{throw XCTSkip("Verified fixture is not on this day’s scoreboard")}
+        match.tap()
+        let lineups=app.buttons["Lineups"]
+        XCTAssertTrue(lineups.waitForExistence(timeout:15))
+        lineups.tap()
+        XCTAssertTrue(app.staticTexts["Confirmed starting XI"].waitForExistence(timeout:35))
+        XCTAssertTrue(app.staticTexts["Starting XI"].waitForExistence(timeout:10))
+        let lineupShot=XCTAttachment(screenshot:app.screenshot());lineupShot.name="Actual confirmed soccer lineup";lineupShot.lifetime = .keepAlways;add(lineupShot)
+        app.buttons["Stats"].tap()
+        XCTAssertTrue(app.staticTexts["Defence"].waitForExistence(timeout:20))
+        let statsShot=XCTAttachment(screenshot:app.screenshot());statsShot.name="Actual soccer match statistics";statsShot.lifetime = .keepAlways;add(statsShot)
+        app.buttons["Players"].tap()
+        XCTAssertTrue(app.buttons["Lineups"].exists)
+    }
+    func testVerifiedFootballLiveSnapshot() throws {
+        let app=XCUIApplication()
+        app.launchArguments=[]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Delayed scores"].waitForExistence(timeout:110))
+        let match=app.descendants(matching:.any)["match-560704"].firstMatch
+        guard match.waitForExistence(timeout:8),match.label.localizedCaseInsensitiveContains("IN PLAY") else{throw XCTSkip("Verified live fixture is not in progress")}
+        match.tap()
+        XCTAssertTrue(app.staticTexts["Live snapshot • PitchAPI"].waitForExistence(timeout:35))
+        let liveShot=XCTAttachment(screenshot:app.screenshot());liveShot.name="Verified PitchAPI live soccer snapshot";liveShot.lifetime = .keepAlways;add(liveShot)
+    }
 }
