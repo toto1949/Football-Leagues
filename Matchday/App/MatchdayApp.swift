@@ -179,9 +179,9 @@ struct SettingsView:View {
     var body:some View{
         List{
             Section("Match alerts"){
-                Text("Follow clubs to receive score and final-result alerts. Live subscriptions require an available live data service.")
+                Text("Kickoff reminders are available for upcoming fixtures. Live score alerts require a live data plan and an available push service.")
                 Text(alerts.status).foregroundStyle(Theme.muted)
-                Button(alerts.enabled ? "Turn off live alerts":"Enable live alerts"){Task{if alerts.enabled{await alerts.stop()}else{await alerts.start(teams:store.favoriteIDs)}}}
+                Button(alerts.enabled ? "Turn off live alerts":"Enable live alerts"){Task{if alerts.enabled{await alerts.stop()}else{await alerts.start(teams:store.favoriteIDs)}}}.disabled(!alerts.enabled && store.dataMode != "live")
                 Button("Open notification settings"){if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}}
             }
             Section("Data and privacy"){
@@ -190,7 +190,7 @@ struct SettingsView:View {
                 Link("Football data provided by the Football-Data.org API",destination:URL(string:"https://www.football-data.org")!)
                 if let url=URL(string:Bundle.main.object(forInfoDictionaryKey:"FOOTBALL_PRIVACY_URL") as? String ?? ""),url.scheme=="https"{Link("Privacy policy",destination:url)}
             }
-            Section("About"){Text("Football Leagues");Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.0"))}
+            Section("About"){Text("Football Leagues");Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.0"));Link("Support and feedback",destination:URL(string:"https://github.com/toto1949/Football-Leagues/issues")!)}
         }.navigationTitle("Settings")
     }
 }

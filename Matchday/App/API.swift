@@ -35,7 +35,7 @@ struct FootballAPI {
         guard var components=URLComponents(url:path.split(separator:"/").reduce(baseURL){$0.appendingPathComponent(String($1))},resolvingAgainstBaseURL:false) else { throw GatewayError.invalidURL }
         if !query.isEmpty { components.queryItems=query }
         guard let url=components.url else { throw GatewayError.invalidURL }
-        var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:15);request.httpMethod=method
+        var request=URLRequest(url:url,cachePolicy:.reloadIgnoringLocalCacheData,timeoutInterval:method == "GET" ? 90 : 15);request.httpMethod=method
         request.setValue("application/json",forHTTPHeaderField:"Accept")
         if let body {request.httpBody=body;request.setValue("application/json",forHTTPHeaderField:"Content-Type")}
         if let auth {request.setValue("Bearer "+auth,forHTTPHeaderField:"Authorization")}

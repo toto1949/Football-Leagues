@@ -12,6 +12,10 @@ final class FootballTests:XCTestCase {
         XCTAssertTrue(result.matches[0].involves([2]))
         XCTAssertEqual(MatchDate.key(result.updatedAt),"2026-12-27")
     }
+    func testPreviewConfigurationUsesHTTPS() {
+        XCTAssertEqual(FootballAPI().baseURL?.scheme,"https")
+        XCTAssertEqual(FootballAPI().baseURL?.host,"football-leagues-gateway-toto1949.onrender.com")
+    }
     func testUnknownStatusIsNotTreatedAsLive(){
         XCTAssertFalse(MatchFilter.live.includes(.init(id:1,utcDate:Date(),status:"POSTPONED",competition:.init(code:"PL",name:"League"),home:.init(id:1,name:"A",code:"A"),away:.init(id:2,name:"B",code:"B"),homeScore:nil,awayScore:nil)))
     }
