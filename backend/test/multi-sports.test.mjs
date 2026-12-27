@@ -35,3 +35,15 @@ test('incomplete pages and malformed records never masquerade as empty scores',a
  const p=new MultiSportsProvider({token:'test',enabled:['basketball'],clock:()=>Date.parse(date+'T18:00:00Z'),fetcher:async()=>new Response(JSON.stringify({data:[base],meta:{next_cursor:2}}))});
  await assert.rejects(p.games('basketball',date),{status:502});
 });
+test('team directories remain sport-scoped, cached, and share the games quota',async()=>{
+ let requests=0;const provider=new MultiSportsProvider({token:'test',enabled:['basketball','baseball'],clock:()=>Date.parse(date+'T18:00:00Z'),fetcher:async(url)=>{
+  requests++;
+  if(url.pathname.endsWith('/teams'))return new Response(JSON.stringify({data:[{id:7,full_name:'Example Team',city:'City',conference:'East',division:'Central',abbreviation:'EX'}]}));
+  return new Response(JSON.stringify({data:[base]}));
+ }});
+ const [a,b]=await Promise.all([provider.teams('basketball'),provider.teams('basketball')]);
+ assert.equal(requests,1);assert.equal(a.teams[0].id,'basketball:7');assert.deepEqual(a,b);assert.equal(a.standingsAvailable,false);
+ const c=await provider.teams('baseball');assert.equal(c.teams[0].id,'baseball:7');assert.equal(c.teams[0].conference,'East');
+ await provider.games('basketball',date);assert.equal(requests,3);
+ await assert.rejects(provider.teams('tennis'),{status:400});
+});

@@ -9,3 +9,14 @@ test('events avoid initial backfill, corrected scores and duplicate finals',()=>
 test('push consent and delivery deduplication are durable',async()=>{let db=new PushStore(),sent=[];assert.equal(db.register('device','secret','token',[1]),true);assert.equal(db.register('device','wrong','token',[2]),false);let m=normalizeMatch(fixture);await db.process([m],()=>{throw Error('initial alert');});let n={...m,status:'IN_PLAY',homeScore:0,awayScore:0};await db.process([n],async(t,e)=>{sent.push(e.kind);return 200;});await db.process([n],async()=>{throw Error('duplicate');});assert.deepEqual(sent,['kickoff']);assert.equal(db.remove('device','wrong'),false);assert.equal(db.remove('device','secret'),true);await db.process([{...n,homeScore:1}],async()=>{throw Error('deleted device');});db.db.close();});
 
 test('honors real upstream quota reset without additional calls',async()=>{let clock=Date.parse('2026-12-27T12:00:00Z'),calls=0;let p=new Provider({token:'test',clock:()=>clock,fetcher:async()=>{calls++;return new Response(JSON.stringify({matches:[fixture]}),{headers:{'X-Requests-Available-Minute':'0','X-RequestCounter-Reset':'30'}});}});await p.matches('2026-12-27');await assert.rejects(p.matches('2026-12-28'),{status:429});assert.equal(calls,1);clock+=31000;await p.matches('2026-12-28');assert.equal(calls,2);});
+
+test('team profile validates identity and exposes only real allowed fields',async()=>{
+ let calls=0;
+ const p=new Provider({token:'test',fetcher:async(url)=>{
+   calls++;assert.match(String(url),/teams\/42$/);
+   return new Response(JSON.stringify({id:42,name:'Example FC',shortName:'Example',tla:'EX',area:{name:'England'},venue:'Example Park',founded:1890,runningCompetitions:[{code:'PL',name:'Premier League'},{code:'UNKNOWN',name:'Other'}],squad:[{id:100,name:'Example Player',position:'Defence',nationality:'England'}]}));
+ }});
+ const v=await p.teamProfile(42);assert.equal(v.team.id,42);assert.equal(v.venue,'Example Park');assert.equal(v.squad[0].position,'Defence');assert.equal(v.competitions.length,1);
+ await p.teamProfile(42);assert.equal(calls,1);
+ await assert.rejects(p.teamProfile(-1),{status:400});
+});

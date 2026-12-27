@@ -57,24 +57,53 @@ export class MultiSportsProvider{
   try{return await promise;}finally{this.pending.delete(key);}
  }
  envelope(record,stale){return {games:record.games,updatedAt:new Date(record.at).toISOString(),dataMode:'bestEffort',stale,refreshSeconds:30,provider:'BALLDONTLIE'};}
+ async requestJSON(url){
+  const now=this.clock();
+  this.started=this.started.filter(t=>now-t<60000);
+  if(this.started.length>=4||now<this.blockedUntil)throw failure('Refresh limited',429);
+  this.started.push(now);
+  const r=await this.fetcher(url,{headers:{Authorization:this.token},signal:AbortSignal.timeout(12000)});
+  const remaining=r.headers.get('x-ratelimit-remaining'),reset=r.headers.get('x-ratelimit-reset'),retry=r.headers.get('retry-after');
+  if(r.status===429||(remaining!==null&&Number(remaining)<=0)){
+    const resetMs=reset!==null?Number(reset)*1000:now+60000;
+    const retryMs=retry!==null&&Number.isFinite(Number(retry))?now+Number(retry)*1000:0;
+    this.blockedUntil=Math.max(this.blockedUntil,now+1000,Number.isFinite(resetMs)?resetMs:now+60000,retryMs);
+  }
+  if(!r.ok)throw failure('Sports data temporarily unavailable',r.status===429?429:502);
+  const j=await r.json();
+  if(!Array.isArray(j.data)||j.meta?.next_cursor!=null)throw failure('Unsupported or incomplete provider page',502);
+  return j;
+ }
+ async teams(kind){
+  if(!Object.hasOwn(SPORTS,kind))throw failure('Invalid sport',400);
+  if(!this.token||!this.enabled.has(kind))throw failure('Sport not configured',503);
+  const key=kind+':teams',now=this.clock(),cached=this.cache.get(key);
+  const envelope=(rec,stale)=>({teams:rec.teams,updatedAt:new Date(rec.at).toISOString(),stale,provider:'BALLDONTLIE',standingsAvailable:false});
+  if(cached&&now-cached.at<6*3600000)return envelope(cached,false);
+  if(this.pending.has(key))return this.pending.get(key);
+  const task=(async()=>{
+    try{
+      const url=new URL('https://api.balldontlie.io/'+SPORTS[kind].path.replace(/games$/,'teams'));
+      url.searchParams.set('per_page','100');
+      const j=await this.requestJSON(url);
+      const teams=j.data.map(t=>{
+        const base=team(kind,t);
+        return base?{...base,region:text(t.city||t.location)||null,conference:text(t.conference||t.league)||null,division:text(t.division)||null}:null;
+      }).filter(Boolean);
+      if(teams.length!==j.data.length||!teams.length||new Set(teams.map(t=>t.id)).size!==teams.length)throw failure('Incomplete team directory',502);
+      const rec={teams,at:this.clock()};
+      if(this.cache.size>=64&&!this.cache.has(key))this.cache.delete(this.cache.keys().next().value);
+      this.cache.set(key,rec);return envelope(rec,false);
+    }catch(e){if(cached&&this.clock()-cached.at<24*3600000)return envelope(cached,true);throw e;}
+  })();
+  this.pending.set(key,task);
+  try{return await task;}finally{this.pending.delete(key);}
+ }
  async refresh(kind,date,key,cached){
   try{
-   const now=this.clock();
-   this.started=this.started.filter(t=>now-t<60000);
-   if(this.started.length>=4||now<this.blockedUntil)throw failure('Refresh limited',429);
-   this.started.push(now);
    const url=new URL('https://api.balldontlie.io/'+SPORTS[kind].path);
    url.searchParams.append('dates[]',date);url.searchParams.set('per_page','100');
-   const r=await this.fetcher(url,{headers:{Authorization:this.token},signal:AbortSignal.timeout(12000)});
-   const remaining=r.headers.get('x-ratelimit-remaining'),reset=r.headers.get('x-ratelimit-reset'),retry=r.headers.get('retry-after');
-   if(r.status===429||(remaining!==null&&Number(remaining)<=0)){
-      const resetMs=reset!==null?Number(reset)*1000:now+60000;
-      const retryMs=retry!==null&&Number.isFinite(Number(retry))?now+Number(retry)*1000:0;
-      this.blockedUntil=Math.max(this.blockedUntil,now+1000,Number.isFinite(resetMs)?resetMs:now+60000,retryMs);
-   }
-   if(!r.ok)throw failure('Sports data temporarily unavailable',r.status===429?429:502);
-   const j=await r.json();
-   if(!Array.isArray(j.data)||j.meta?.next_cursor!=null)throw failure('Unsupported or incomplete provider page',502);
+   const j=await this.requestJSON(url);
    const games=j.data.map(g=>normalizeSportGame(kind,g,date)).filter(Boolean);
    if(games.length!==j.data.length)throw failure('Incomplete provider data',502);
    const record={games,at:this.clock()};
