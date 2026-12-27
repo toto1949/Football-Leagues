@@ -37,3 +37,15 @@ test('configured provider caches lookups and coalesces live snapshots',async()=>
  const [a,b]=await Promise.all([p.details(match,'2026-12-27'),p.details(match,'2026-12-27')]);
  assert.equal(calls,3);assert.equal(a.available,true);assert.equal(b.homeScore,1);
 });
+
+test('score overlay rejects stale or invalid snapshots and only emits actual scores',async()=>{
+ const {verifiedLiveScore}=await import('../pitch.mjs');
+ const now=Date.parse('2026-12-27T18:00:00Z');
+ const match={id:42};
+ const live={status:'started',live:true,stale:false,age_seconds:2,fetched_at:new Date(now-2000).toISOString(),score_home:0,score_away:1,clock:{display:"55'"}};
+ assert.equal(verifiedLiveScore(match,live,now)?.homeScore,0);
+ assert.equal(verifiedLiveScore(match,{...live,stale:true},now),null);
+ assert.equal(verifiedLiveScore(match,{...live,score_home:null},now),null);
+ assert.equal(verifiedLiveScore(match,{...live,age_seconds:200},now),null);
+ assert.equal(verifiedLiveScore(match,{...live,live:false,status:'finished'},now)?.status,'FINISHED');
+});

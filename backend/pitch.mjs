@@ -86,6 +86,17 @@ function normalizeEvents(data,pitch){
       player:str(e.player?.name),playerIn:str(e.player_in?.name),playerOut:str(e.player_out?.name),assist:str(e.assist?.name),detail:str(e.detail)};
   });
 }
+export function verifiedLiveScore(match,live,now){
+ const fetchedAt=Date.parse(live?.fetched_at);
+ const age=typeof live?.age_seconds==='number'&&Number.isFinite(fetchedAt)?Math.max(live.age_seconds,Math.floor((now-fetchedAt)/1000),0):Infinity;
+ const status=stateMap[live?.status];
+ if(!live||live.stale!==false||!Number.isFinite(fetchedAt)||now-fetchedAt>90000||now-fetchedAt< -10000||age>90)return null;
+ if(!status||(!live.live&&status!=='FINISHED')||(live.live&&status!=='IN_PLAY'))return null;
+ const homeScore=number(live.score_home),awayScore=number(live.score_away);
+ if(homeScore===null||awayScore===null)return null;
+ return {matchId:match.id,status,clock:str(live.clock?.display,20),homeScore,awayScore,
+   sourceFetchedAt:new Date(fetchedAt).toISOString(),live:Boolean(live.live)};
+}
 export function normalizeDetails(match,pitch,parts,now){
   const live=parts.live,fetchedAt=Date.parse(live?.fetched_at);
   const age=typeof live?.age_seconds==='number'&&Number.isFinite(fetchedAt)?Math.max(live.age_seconds,Math.floor((now-fetchedAt)/1000),0):null;
@@ -105,8 +116,8 @@ export function normalizeDetails(match,pitch,parts,now){
     partial:Boolean(parts.partial||!h||!a)};
 }
 export class PitchProvider {
- constructor({token,clock=Date.now,fetcher=fetch}={}){
-  this.token=token;this.clock=clock;this.fetcher=fetcher;this.cache=new Map();this.pending=new Map();this.started=[];this.liveStarted=[];this.blockUntil=0;this.day='';this.dayCount=0;
+ constructor({token,clock=Date.now,fetcher=fetch,officialMedia}={}){
+  this.token=token;this.clock=clock;this.fetcher=fetcher;this.officialMedia=officialMedia;this.cache=new Map();this.pending=new Map();this.started=[];this.liveStarted=[];this.blockUntil=0;this.day='';this.dayCount=0;
  }
  async get(path,ttl){
   if(!this.token)throw failure('Detailed soccer data not configured',503);
@@ -141,6 +152,25 @@ export class PitchProvider {
   const j=await this.get('/date/'+date+'?status=all',60000);
   return Array.isArray(j.matches)?j.matches:[];
  }
+ async liveOverlays(matches,date){
+  const now=this.clock(),today=new Date(now).toISOString().slice(0,10);
+  if(!this.token||date!==today)return {snapshots:[],partial:false};
+  const candidates=matches.filter(m=>{
+    const elapsed=now-Date.parse(m.utcDate);
+    return !FINAL.has(m.status)&&(LIVE.has(m.status)||(elapsed>=0&&elapsed<=3*3600000));
+  });
+  if(!candidates.length)return {snapshots:[],partial:false};
+  let rows;try{rows=await this.dateMatches(date);}catch{return {snapshots:[],partial:true};}
+  // Bound requests to six exact fixtures per user-visible refresh. No background polling.
+  const eligible=candidates.map(m=>({m,p:resolvePitchMatch(m,rows)})).filter(x=>x.p);
+  const selected=eligible.slice(0,6),snapshots=[];
+  let partial=eligible.length<candidates.length||eligible.length>selected.length;
+  await Promise.all(selected.map(async({m,p})=>{
+    try{const data=await this.get('/matches/'+p.id+'/live',15000);const score=verifiedLiveScore(m,data,this.clock());if(score)snapshots.push(score);else partial=true;}
+    catch{partial=true;}
+  }));
+  return {snapshots:snapshots.sort((a,b)=>a.matchId-b.matchId),partial};
+ }
  async details(match,date){
   const now=this.clock(),pitch=resolvePitchMatch(match,await this.dateMatches(date));
   if(!pitch)return {available:false,reason:'No uniquely verified PitchAPI fixture'};
@@ -154,6 +184,24 @@ export class PitchProvider {
   else if(completed)jobs.push(['stats',this.get(base+'/stats',3600000)],['players',this.get(base+'/players',3600000)],['events',this.get(base+'/events',3600000)]);
   await Promise.all(jobs.map(async([key,p])=>{try{parts[key]=await p;}catch{partial=true;}}));
   if(!Object.keys(parts).length)throw failure('Match details temporarily unavailable',503);
-  return normalizeDetails(match,pitch,{...parts,partial},now);
+  const result=normalizeDetails(match,pitch,{...parts,partial},this.clock());
+  // Only request exact season metadata when an approved official player manifest exists,
+  // and only use a confirmed lineup on today's fixture. Never match image by player name.
+  if(this.officialMedia?.hasPlayerAssets('pitchapi','football')&&date===new Date(this.clock()).toISOString().slice(0,10)){
+    try{
+      const summary=await this.get(base,3600000);
+      if(summary?.id===pitch.id&&summary.home_team?.id===pitch.home_team?.id&&summary.away_team?.id===pitch.away_team?.id&&typeof summary.season==='string'){
+        for(const side of ['home','away']){
+          const lineup=result.lineups?.[side],teamID=pitch[side+'_team']?.id;
+          if(!lineup?.confirmed||!teamID)continue;
+          for(const player of [...lineup.starters,...lineup.substitutes]){
+            const asset=this.officialMedia.resolve({provider:'pitchapi',sport:'football',kind:'player',entityId:player.id,teamId:teamID,season:summary.season,date});
+            if(asset)player.officialMedia=asset;
+          }
+        }
+      }
+    }catch{/* Keep portrait fallback; match detail remains available. */}
+  }
+  return result;
  }
 }
